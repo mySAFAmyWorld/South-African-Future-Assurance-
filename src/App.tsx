@@ -1,14 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import type { User } from '@supabase/supabase-js';
+import { isSupabaseConfigured, supabase } from './lib/supabase';
 
 const navigation = [
-  ['About SAFA', 'about'],
-  ['Membership', 'membership'],
-  ['Opportunities', 'opportunities'],
-  ['Education Leap', 'education'],
-  ['Your Mentor', 'mentor'],
-  ['Development League', 'league'],
-  ['Arts & Culture', 'culture'],
-  ['Events', 'events'],
+  ['About SAFA', 'about'], ['Membership', 'membership'], ['Opportunities', 'opportunities'],
+  ['Education Leap', 'education'], ['Your Mentor', 'mentor'], ['Development League', 'league'],
+  ['Arts & Culture', 'culture'], ['Events', 'events'],
 ];
 
 const programmes = [
@@ -20,87 +17,193 @@ const programmes = [
   { number: '06', title: 'Community & Volunteering', text: 'Take part in local initiatives and help build stronger, more connected communities.', tag: 'Community' },
 ];
 
+const adminTables = [
+  ['Membership applications', 'membership_applications'],
+  ['Job seeker profiles', 'jobseeker_profiles'],
+  ['Education Leap enquiries', 'education_leap_enquiries'],
+  ['Mentor requests', 'mentor_requests'],
+  ['League registrations', 'league_registrations'],
+  ['Contact messages', 'contact_messages'],
+] as const;
+
 function App() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [view, setView] = useState<'home' | 'auth' | 'dashboard'>('home');
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'reset'>('login');
+  const [user, setUser] = useState<User | null>(null);
+  const [staffRole, setStaffRole] = useState<string | null>(null);
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [stats, setStats] = useState<Record<string, number>>({});
+  const [recentMessages, setRecentMessages] = useState<Array<{id:string;full_name:string;email:string;subject:string|null;message:string;created_at:string}>>([]);
 
   const closeMenu = () => setMenuOpen(false);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getUser().then(({ data }) => setUser(data.user));
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function loadRole() {
+      setStaffRole(null);
+      setStats({});
+      setRecentMessages([]);
+      if (!supabase || !user) return;
+      const { data, error: roleError } = await supabase
+        .from('staff_roles').select('role').eq('user_id', user.id).maybeSingle();
+      if (!active) return;
+      if (!roleError && data?.role) setStaffRole(data.role);
+    }
+    loadRole();
+    return () => { active = false; };
+  }, [user]);
+
+  useEffect(() => {
+    let active = true;
+    async function loadAdminData() {
+      if (!supabase || !user || !staffRole) return;
+      const counts = await Promise.all(adminTables.map(async ([label, table]) => {
+        const { count, error: countError } = await supabase!.from(table).select('*', { count: 'exact', head: true });
+        return [label, countError ? 0 : (count ?? 0)] as const;
+      }));
+      const { data } = await supabase.from('contact_messages')
+        .select('id,full_name,email,subject,message,created_at')
+        .order('created_at', { ascending: false }).limit(8);
+      if (active) {
+        setStats(Object.fromEntries(counts));
+        setRecentMessages(data ?? []);
+      }
+    }
+    loadAdminData();
+    return () => { active = false; };
+  }, [user, staffRole]);
+
+  const openAuth = (mode: 'login' | 'register' = 'login') => {
+    setAuthMode(mode); setNotice(''); setError(''); setView('auth'); closeMenu();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleAuth = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setError(''); setNotice('');
+    if (!supabase) { setError('The SAFA database connection is not configured yet.'); return; }
+    setBusy(true);
+    try {
+      if (authMode === 'register') {
+        const { data, error: authError } = await supabase.auth.signUp({
+          email: email.trim(), password,
+          options: { data: { full_name: fullName.trim() }, emailRedirectTo: window.location.origin },
+        });
+        if (authError) throw authError;
+        if (data.session) {
+          setNotice('Your account has been created and you are signed in.');
+          setView('home');
+        } else {
+          setNotice('Registration received. Please check your email for the confirmation link before signing in.');
+          setAuthMode('login');
+        }
+      } else if (authMode === 'reset') {
+        const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: window.location.origin,
+        });
+        if (resetError) throw resetError;
+        setNotice('If an account exists for this email, a password-reset link has been sent.');
+        setAuthMode('login');
+      } else {
+        const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (signInError) throw signInError;
+        setNotice('You are signed in.');
+        setView('home');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
+    } finally { setBusy(false); }
+  };
+
+  const signOut = async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    setStaffRole(null); setView('home'); setNotice('You have signed out.');
+  };
+
+  if (view === 'auth') {
+    return (
+      <div className="account-shell">
+        <div className="account-top"><a className="brand" href="#home" onClick={() => setView('home')}><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a><button className="account-back" onClick={() => setView('home')}>Back to website</button></div>
+        <main className="account-card">
+          <p className="eyebrow blue">MY SAFA MY WORLD</p>
+          <h1>{authMode === 'register' ? 'Join the movement.' : authMode === 'reset' ? 'Reset your password.' : 'Welcome back.'}</h1>
+          <p className="account-intro">{authMode === 'register' ? 'Create your SAFA member account to get involved and access opportunities.' : authMode === 'reset' ? 'Enter your email address and we will send a password-reset link.' : 'Sign in to access your SAFA member account.'}</p>
+          {notice && <div className="account-alert success" role="status">{notice}</div>}
+          {error && <div className="account-alert error" role="alert">{error}</div>}
+          <form className="account-form" onSubmit={handleAuth}>
+            {authMode === 'register' && <label>Full name<input value={fullName} onChange={e=>setFullName(e.target.value)} autoComplete="name" required minLength={2} placeholder="Your full name"/></label>}
+            <label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" required placeholder="you@example.com"/></label>
+            {authMode !== 'reset' && <label>Password<div className="password-field"><input type={showPassword?'text':'password'} value={password} onChange={e=>setPassword(e.target.value)} autoComplete={authMode==='register'?'new-password':'current-password'} required minLength={authMode==='register'?8:1} placeholder={authMode==='register'?'At least 8 characters':'Your password'}/><button type="button" onClick={()=>setShowPassword(!showPassword)}>{showPassword?'Hide':'Show'}</button></div>{authMode==='register' && <small>Use at least 8 characters. Keep your password private.</small>}</label>}
+            <button className="button button-primary account-submit" type="submit" disabled={busy || !isSupabaseConfigured}>{busy?'Please wait…':authMode==='register'?'Create account':authMode==='reset'?'Send reset link':'Sign in'} <span>→</span></button>
+          </form>
+          <div className="account-links">
+            {authMode==='login' && <><button onClick={()=>{setAuthMode('reset');setNotice('');setError('');}}>Forgot password?</button><p>New to SAFA? <button onClick={()=>{setAuthMode('register');setNotice('');setError('');}}>Create an account</button></p></>}
+            {authMode==='register' && <p>Already registered? <button onClick={()=>{setAuthMode('login');setNotice('');setError('');}}>Sign in</button></p>}
+            {authMode==='reset' && <p>Remembered your password? <button onClick={()=>{setAuthMode('login');setNotice('');setError('');}}>Return to sign in</button></p>}
+          </div>
+          <p className="account-foot">Your information is protected by SAFA account security and database access controls.</p>
+        </main>
+      </div>
+    );
+  }
+
+  if (view === 'dashboard') {
+    return (
+      <div className="admin-shell">
+        <header className="admin-header"><a className="brand" href="#home" onClick={()=>setView('home')}><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a><div><span className="admin-user">{user?.email}</span><button className="account-back" onClick={signOut}>Sign out</button></div></header>
+        <main className="admin-main">
+          <p className="eyebrow blue">SAFA MANAGEMENT</p><h1>Administration dashboard</h1>
+          {!user ? <p>Please sign in to continue.</p> : !staffRole ? <section className="admin-pending"><h2>Administrator access not yet assigned</h2><p>Your account is signed in, but it does not currently have a staff role. For security, administrator access must be assigned by the database owner after verifying the intended administrator's email.</p><p>Signed in as <strong>{user.email}</strong></p><button className="button button-primary" onClick={()=>setView('home')}>Return to website</button></section> : <>
+            <p className="admin-welcome">Signed in with <strong>{staffRole.replace('_',' ')}</strong> permissions.</p>
+            <div className="admin-stats">{adminTables.map(([label])=><article key={label}><span>{label}</span><strong>{stats[label] ?? '—'}</strong></article>)}</div>
+            <section className="admin-list"><div className="admin-list-head"><div><p className="eyebrow blue">INBOX</p><h2>Recent contact enquiries</h2></div><span>{recentMessages.length} shown</span></div>
+              {recentMessages.length===0 ? <p className="empty-state">No contact enquiries have been received yet.</p> : recentMessages.map(item=><article className="message-row" key={item.id}><div><strong>{item.full_name}</strong><span>{item.email} · {item.subject || 'General enquiry'}</span><p>{item.message}</p></div><time>{new Date(item.created_at).toLocaleDateString()}</time></article>)}
+            </section>
+          </>}
+        </main>
+      </div>
+    );
+  }
 
   return (
     <>
       <div className="announcement">SOUTH AFRICAN FUTURE ASSURANCE <span>•</span> MY SAFA MY WORLD</div>
       <header className="site-header">
-        <a className="brand" href="#home" onClick={closeMenu} aria-label="SAFA home">
-          <span className="brand-mark">SAFA</span>
-          <span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span>
-        </a>
-        <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation" aria-expanded={menuOpen}>
-          <span></span><span></span><span></span>
-        </button>
+        <a className="brand" href="#home" onClick={closeMenu} aria-label="SAFA home"><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a>
+        <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation" aria-expanded={menuOpen}><span></span><span></span><span></span></button>
         <nav className={menuOpen ? 'main-nav open' : 'main-nav'}>
           {navigation.map(([label, id]) => <a key={id} href={`#${id}`} onClick={closeMenu}>{label}</a>)}
           <a className="nav-join" href="#membership" onClick={closeMenu}>Join SAFA <span>↗</span></a>
         </nav>
+        <div className="header-account">{user ? <button onClick={()=>setView('dashboard')}>My account ↗</button> : <button onClick={()=>openAuth('login')}>Member login</button>}</div>
       </header>
-
+      {notice && <div className="home-notice" role="status">{notice}<button onClick={()=>setNotice('')} aria-label="Dismiss message">×</button></div>}
       <main id="home">
-        <section className="hero">
-          <div className="hero-glow"></div>
-          <div className="hero-content">
-            <p className="eyebrow"><span></span> A movement for possibility</p>
-            <h1>MY SAFA.<br /><em>MY WORLD.</em></h1>
-            <p className="hero-lead">We don't predict the future.<br /><strong>We create the future.</strong></p>
-            <p className="hero-support">Let's walk tall. We can't be ignored forever.</p>
-            <div className="hero-actions">
-              <a className="button button-light" href="#membership">Become a member <span>→</span></a>
-              <a className="text-link" href="#about">Discover our mission <span>↓</span></a>
-            </div>
-          </div>
-          <div className="hero-side-note">YOUR VOICE · YOUR FUTURE · YOUR POWER</div>
-          <div className="hero-bottom"><span>01 / BUILDING TOMORROW</span><span>UNITED IN PURPOSE</span></div>
-        </section>
-
-        <section className="intro section-wrap" id="about">
-          <div className="section-kicker">WHO WE ARE <span>01</span></div>
-          <div className="intro-grid">
-            <h2>We are who<br /><em>we think we are.</em></h2>
-            <div className="intro-copy">
-              <p className="large-copy">South African Future Assurance (SAFA) is committed to helping young people and communities turn potential into progress.</p>
-              <p>We work to widen access to opportunity through education, mentorship, sport, culture, skills development and community participation. Our vision is a future shaped by people who have the confidence and support to create it.</p>
-              <a className="under-link" href="#opportunities">Explore what we do <span>→</span></a>
-            </div>
-          </div>
-        </section>
-
-        <section className="mission-band">
-          <div className="mission-inner"><span className="quote-mark">“</span><p>Let's walk tall.<br /><strong>We can't be ignored forever.</strong></p><span className="mission-label">A MESSAGE TO THE NEXT GENERATION</span></div>
-        </section>
-
-        <section className="programmes section-wrap" id="opportunities">
-          <div className="section-kicker">OUR WORK <span>02</span></div>
-          <div className="section-heading"><div><p className="eyebrow blue">TURNING PURPOSE INTO ACTION</p><h2>Where potential<br /><em>meets opportunity.</em></h2></div><p>Explore the programmes and platforms through which SAFA supports young people and strengthens communities.</p></div>
-          <div className="programme-grid">
-            {programmes.map((item) => <article className="programme-card" key={item.number}><div className="card-top"><span>{item.number}</span><span className="card-arrow">↗</span></div><p className="card-tag">{item.tag}</p><h3>{item.title}</h3><p className="card-text">{item.text}</p><a href="#membership" aria-label={`Learn about ${item.title}`}>Learn more <span>→</span></a></article>)}
-          </div>
-        </section>
-
-        <section className="education-panel" id="education">
-          <div className="education-copy"><p className="eyebrow">THE NEXT GENERATION</p><h2>Education is a<br /><em>launchpad.</em></h2><p>Education Leap is designed to support Grade 9 and Grade 10 learners with learning guidance, subject direction and the confidence to plan their futures.</p><a className="button button-light" href="#contact">Explore Education Leap <span>→</span></a></div>
-          <div className="education-stats"><div><strong>09</strong><span>GRADE 9</span></div><div><strong>10</strong><span>GRADE 10</span></div><p>Learn with purpose.<br />Choose your path.</p></div>
-        </section>
-
-        <section className="simple-sections section-wrap" id="membership">
-          <div className="section-kicker">GET INVOLVED <span>03</span></div>
-          <div className="involvement-grid"><div><p className="eyebrow blue">YOUR PLACE IN SAFA</p><h2>Be part of<br /><em>the future.</em></h2><p>Membership is an opportunity to connect, participate and contribute to a growing community of people who believe in creating positive change.</p><a className="button button-primary" href="#contact">Membership enquiries <span>→</span></a></div><div className="involvement-list"><a id="mentor" href="#contact"><span>01</span><strong>Your Mentor</strong><span>↗</span></a><a id="league" href="#contact"><span>02</span><strong>U13 & U15 Development League</strong><span>↗</span></a><a id="culture" href="#contact"><span>03</span><strong>Arts, Culture & Events</strong><span>↗</span></a><a id="events" href="#contact"><span>04</span><strong>Events Calendar</strong><span>↗</span></a><a href="#contact"><span>05</span><strong>SAFA Publications</strong><span>↗</span></a><a href="#contact"><span>06</span><strong>Partnerships & Sponsorships</strong><span>↗</span></a></div></div>
-        </section>
-
-        <section className="contact-band" id="contact"><div><p className="eyebrow">LET'S BUILD WHAT'S NEXT</p><h2>Your future has<br /><em>a place here.</em></h2></div><a className="button button-light" href="mailto:info@safa.org.za">Contact SAFA <span>↗</span></a></section>
+        <section className="hero"><div className="hero-glow"></div><div className="hero-content"><p className="eyebrow"><span></span> A movement for possibility</p><h1>MY SAFA.<br /><em>MY WORLD.</em></h1><p className="hero-lead">We don't predict the future.<br /><strong>We create the future.</strong></p><p className="hero-support">Let's walk tall. We can't be ignored forever.</p><div className="hero-actions"><button className="button button-light" onClick={()=>openAuth('register')}>Become a member <span>→</span></button><a className="text-link" href="#about">Discover our mission <span>↓</span></a></div></div><div className="hero-side-note">YOUR VOICE · YOUR FUTURE · YOUR POWER</div><div className="hero-bottom"><span>01 / BUILDING TOMORROW</span><span>UNITED IN PURPOSE</span></div></section>
+        <section className="intro section-wrap" id="about"><div className="section-kicker">WHO WE ARE <span>01</span></div><div className="intro-grid"><h2>We are who<br /><em>we think we are.</em></h2><div className="intro-copy"><p className="large-copy">South African Future Assurance (SAFA) is committed to helping young people and communities turn potential into progress.</p><p>We work to widen access to opportunity through education, mentorship, sport, culture, skills development and community participation. Our vision is a future shaped by people who have the confidence and support to create it.</p><a className="under-link" href="#opportunities">Explore what we do <span>→</span></a></div></div></section>
+        <section className="mission-band"><div className="mission-inner"><span className="quote-mark">“</span><p>Let's walk tall.<br /><strong>We can't be ignored forever.</strong></p><span className="mission-label">A MESSAGE TO THE NEXT GENERATION</span></div></section>
+        <section className="programmes section-wrap" id="opportunities"><div className="section-kicker">OUR WORK <span>02</span></div><div className="section-heading"><div><p className="eyebrow blue">TURNING PURPOSE INTO ACTION</p><h2>Where potential<br /><em>meets opportunity.</em></h2></div><p>Explore the programmes and platforms through which SAFA supports young people and strengthens communities.</p></div><div className="programme-grid">{programmes.map(item=><article className="programme-card" key={item.number}><div className="card-top"><span>{item.number}</span><span className="card-arrow">↗</span></div><p className="card-tag">{item.tag}</p><h3>{item.title}</h3><p className="card-text">{item.text}</p><a href="#membership" aria-label={`Learn about ${item.title}`}>Learn more <span>→</span></a></article>)}</div></section>
+        <section className="education-panel" id="education"><div className="education-copy"><p className="eyebrow">THE NEXT GENERATION</p><h2>Education is a<br /><em>launchpad.</em></h2><p>Education Leap is designed to support Grade 9 and Grade 10 learners with learning guidance, subject direction and the confidence to plan their futures.</p><a className="button button-light" href="#contact">Explore Education Leap <span>→</span></a></div><div className="education-stats"><div><strong>09</strong><span>GRADE 9</span></div><div><strong>10</strong><span>GRADE 10</span></div><p>Learn with purpose.<br />Choose your path.</p></div></section>
+        <section className="simple-sections section-wrap" id="membership"><div className="section-kicker">GET INVOLVED <span>03</span></div><div className="involvement-grid"><div><p className="eyebrow blue">YOUR PLACE IN SAFA</p><h2>Be part of<br /><em>the future.</em></h2><p>Membership is an opportunity to connect, participate and contribute to a growing community of people who believe in creating positive change.</p><button className="button button-primary" onClick={()=>openAuth('register')}>Join SAFA <span>→</span></button></div><div className="involvement-list"><a id="mentor" href="#contact"><span>01</span><strong>Your Mentor</strong><span>↗</span></a><a id="league" href="#contact"><span>02</span><strong>U13 & U15 Development League</strong><span>↗</span></a><a id="culture" href="#contact"><span>03</span><strong>Arts, Culture & Events</strong><span>↗</span></a><a id="events" href="#contact"><span>04</span><strong>Events Calendar</strong><span>↗</span></a><a href="#contact"><span>05</span><strong>SAFA Publications</strong><span>↗</span></a><a href="#contact"><span>06</span><strong>Partnerships & Sponsorships</strong><span>↗</span></a></div></div></section>
+        <section className="contact-band" id="contact"><div><p className="eyebrow">LET'S BUILD WHAT'S NEXT</p><h2>Your future has<br /><em>a place here.</em></h2></div><a className="button button-light" href="mailto:myafamyworld@gmail.com">Contact SAFA <span>↗</span></a></section>
       </main>
-
-      <footer className="footer">
-        <a className="brand footer-brand" href="#home"><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a>
-        <p>We don't predict the future. We create the future.</p>
-        <div className="footer-bottom"><span>© {new Date().getFullYear()} South African Future Assurance</span><span>MY SAFA MY WORLD</span><a href="#home">Back to top ↑</a></div>
-      </footer>
+      <footer className="footer"><a className="brand footer-brand" href="#home"><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a><p>We don't predict the future. We create the future.</p><div className="footer-bottom"><span>© {new Date().getFullYear()} South African Future Assurance</span><span>MY SAFA MY WORLD</span><button onClick={()=>setView('dashboard')}>Staff access</button><a href="#home">Back to top ↑</a></div></footer>
     </>
   );
 }
