@@ -45,6 +45,8 @@ function App() {
 
   const [formMessage, setFormMessage] = useState('');
   const [formBusy, setFormBusy] = useState(false);
+  const [leagueStandings, setLeagueStandings] = useState<any[]>([]);
+  const [leagueScorers, setLeagueScorers] = useState<any[]>([]);
 
   async function submitPublicForm(event: FormEvent<HTMLFormElement>, table: string, build: (values: FormData) => Record<string, unknown>) {
     event.preventDefault();
@@ -63,6 +65,17 @@ function App() {
       setFormMessage(err instanceof Error ? err.message : 'We could not submit this form. Please try again.');
     } finally { setFormBusy(false); }
   }
+
+  useEffect(() => {
+    if (!supabase) return;
+    Promise.all([
+      supabase.from('league_public_standings').select('*'),
+      supabase.from('league_public_scorers').select('*'),
+    ]).then(([standings, scorers]) => {
+      setLeagueStandings((standings.data ?? []).sort((a: any, b: any) => b.points-a.points || b.goal_difference-a.goal_difference || b.goals_for-a.goals_for));
+      setLeagueScorers((scorers.data ?? []).sort((a: any, b: any) => b.goals-a.goals || b.assists-a.assists));
+    });
+  }, []);
 
   const closeMenu = () => setMenuOpen(false);
 
@@ -269,10 +282,12 @@ function App() {
               <label>Full name<input name="name" required/></label><label>Email<input name="email" type="email"/></label><label>Phone<input name="phone" type="tel"/></label><label>Interests<input name="interests" placeholder="Career, business, education, sport"/></label><label>What guidance do you need?<textarea name="support" rows={3}/></label>
               <button className="button button-primary" disabled={formBusy}>Request a mentor →</button>
             </form>
-            <form className="application-card" onSubmit={e=>submitPublicForm(e,'league_registrations',v=>({player_name:String(v.get('player_name')),date_of_birth:String(v.get('dob')||'')||null,age_group:String(v.get('age_group')),guardian_name:String(v.get('guardian')),guardian_phone:String(v.get('guardian_phone')),club_or_school:String(v.get('club')||''),user_id:user?.id||null}))}>
-              <p className="card-tag">DEVELOPMENT LEAGUE</p><h3>U13 & U15 player registration</h3>
-              <label>Player full name<input name="player_name" required/></label><label>Date of birth<input name="dob" type="date"/></label><label>Age group<select name="age_group" defaultValue="U13"><option>U13</option><option>U15</option></select></label><label>Parent / guardian name<input name="guardian" required/></label><label>Guardian phone<input name="guardian_phone" type="tel" required/></label><label>Club or school<input name="club"/></label>
-              <button className="button button-primary" disabled={formBusy}>Register player →</button>
+            <form className="application-card" onSubmit={e=>submitPublicForm(e,'club_applications',v=>({club_name:String(v.get('club_name')),registration_number:String(v.get('registration_number')||''),province:String(v.get('province')||''),municipality:String(v.get('municipality')||''),home_ground:String(v.get('home_ground')||''),contact_person:String(v.get('contact_person')),contact_email:String(v.get('contact_email')),contact_phone:String(v.get('contact_phone')),logo_path:String(v.get('logo_url')||'')}))}>
+              <p className="card-tag">SAFA DEVELOPMENT LEAGUE</p><h3>Club participation application</h3>
+              <p>Only clubs apply here. Once approved, the club receives access to its private portal to register U13 and U15 squads.</p>
+              <label>Club name<input name="club_name" required/></label><label>Club registration number (if applicable)<input name="registration_number"/></label><label>Province<input name="province" required/></label><label>Municipality / area<input name="municipality" required/></label><label>Home ground<input name="home_ground"/></label><label>Club representative<input name="contact_person" required/></label><label>Contact email<input name="contact_email" type="email" required/></label><label>Contact phone<input name="contact_phone" type="tel" required/></label><label>Club logo URL (temporary)<input name="logo_url" type="url"/></label>
+              <button className="button button-primary" disabled={formBusy}>Submit club application →</button>
+              <p className="small-note">After approval, club login access will be issued securely. Player registrations are handled inside the club portal, not by the public.</p>
             </form>
             <form className="application-card" onSubmit={e=>submitPublicForm(e,'volunteer_applications',v=>({full_name:String(v.get('name')),email:String(v.get('email')||''),phone:String(v.get('phone')||''),area:String(v.get('area')||''),interests:String(v.get('interests')||''),availability:String(v.get('availability')||''),user_id:user?.id||null}))}>
               <p className="card-tag">COMMUNITY & VOLUNTEERING</p><h3>Become a volunteer</h3>
