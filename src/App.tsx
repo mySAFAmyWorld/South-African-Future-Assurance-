@@ -49,6 +49,7 @@ function App() {
   const [leagueScorers, setLeagueScorers] = useState<any[]>([]);
   const [leagueClubs, setLeagueClubs] = useState<any[]>([]);
   const [educationSchools, setEducationSchools] = useState<any[]>([]);
+  const [selectedEducationSchool, setSelectedEducationSchool] = useState('');
 
   async function submitPublicForm(event: FormEvent<HTMLFormElement>, table: string, build: (values: FormData) => Record<string, unknown>) {
     event.preventDefault();
@@ -338,7 +339,7 @@ function App() {
         </section>
         <section className="section-wrap safa-applications" id="apply">
           <h3>Education Leap participating schools</h3>
-          <div className="application-grid">{educationSchools.map(s=><article className="application-card" key={s.id}><h3>{s.school_name}</h3><p>{s.learner_count} learners · Grade 9: {s.grade_9_count} · Grade 10: {s.grade_10_count}</p></article>)}{educationSchools.length===0&&<p>Schools will appear here when at least two learners register from the same school.</p>}</div>
+          <div className="application-grid">{educationSchools.map(s=><article className="application-card" key={s.id}><h3>{s.school_name}</h3><p>{s.learner_count} learners · Grade 9: {s.grade_9_count} · Grade 10: {s.grade_10_count}</p><button type="button" className="text-link" onClick={()=>{setSelectedEducationSchool(s.school_name);document.getElementById("apply")?.scrollIntoView({behavior:"smooth"});}}>Choose this school →</button></article>)}{educationSchools.length===0&&<p>Schools will appear here when at least two learners register from the same school.</p>}</div>
 
           <div className="section-kicker">TAKE THE NEXT STEP <span>04</span></div>
           <div className="section-heading"><div><p className="eyebrow blue">GET CONNECTED</p><h2>Put your plans<br /><em>into motion.</em></h2></div><p>Use the forms below to apply for a programme or contact the SAFA team. Submissions are sent to the SAFA database for follow-up.</p></div>
@@ -364,7 +365,7 @@ function App() {
               {user ? <>
                 <label>Learner full name<input name="learner_name" required minLength={2}/></label>
                 <label>Grade<select name="grade" required defaultValue=""><option value="" disabled>Select grade</option><option value="9">Grade 9</option><option value="10">Grade 10</option></select></label>
-                <label>School name<input name="school_name" list="education-school-options" required placeholder="Type school name or choose a listed school"/></label>
+                <label>School name<input name="school_name" value={selectedEducationSchool} onChange={e=>setSelectedEducationSchool(e.target.value)} list="education-school-options" required placeholder="Type school name or choose a listed school"/></label>
                 <datalist id="education-school-options">{educationSchools.map(s=><option key={s.id} value={s.school_name}/>)}</datalist>
                 <label>Parent / guardian name<input name="guardian_name"/></label><label>Guardian phone<input name="guardian_phone" type="tel"/></label>
                 <label>Subjects needing support<input name="subjects" placeholder="Mathematics, Science, English"/></label>
