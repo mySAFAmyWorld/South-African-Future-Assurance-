@@ -77,6 +77,44 @@ function App() {
     });
   }, []);
 
+  async function submitClubApplication(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormMessage('');
+    if (!supabase) { setFormMessage('The club application system is unavailable. Please contact SAFA.'); return; }
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    setFormBusy(true);
+    try {
+      const logo = values.get('club_logo') as File;
+      let logoPath = '';
+      if (logo && logo.size > 0) {
+        if (!['image/png','image/jpeg','image/webp','image/svg+xml'].includes(logo.type) || logo.size > 2 * 1024 * 1024) {
+          throw new Error('Please upload a PNG, JPG, WEBP or SVG logo up to 2 MB.');
+        }
+        const path = 'applications/' + crypto.randomUUID() + '-' + logo.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+        const { error: uploadError } = await supabase.storage.from('safa-club-logos').upload(path, logo, { contentType: logo.type, upsert: false });
+        if (uploadError) throw uploadError;
+        logoPath = supabase.storage.from('safa-club-logos').getPublicUrl(path).data.publicUrl;
+      }
+      const { error: insertError } = await supabase.from('club_applications').insert({
+        club_name: String(values.get('club_name')),
+        registration_number: String(values.get('registration_number') || ''),
+        province: String(values.get('province') || ''),
+        municipality: String(values.get('municipality') || ''),
+        home_ground: String(values.get('home_ground') || ''),
+        contact_person: String(values.get('contact_person')),
+        contact_email: String(values.get('contact_email')),
+        contact_phone: String(values.get('contact_phone')),
+        logo_path: logoPath,
+      });
+      if (insertError) throw insertError;
+      form.reset();
+      setFormMessage('Club application submitted. SAFA will review it and contact the club representative.');
+    } catch (err) {
+      setFormMessage(err instanceof Error ? err.message : 'The club application could not be submitted.');
+    } finally { setFormBusy(false); }
+  }
+
   const closeMenu = () => setMenuOpen(false);
 
   useEffect(() => {
@@ -290,10 +328,10 @@ function App() {
               <label>Full name<input name="name" required/></label><label>Email<input name="email" type="email"/></label><label>Phone<input name="phone" type="tel"/></label><label>Interests<input name="interests" placeholder="Career, business, education, sport"/></label><label>What guidance do you need?<textarea name="support" rows={3}/></label>
               <button className="button button-primary" disabled={formBusy}>Request a mentor →</button>
             </form>
-            <form className="application-card" onSubmit={e=>submitPublicForm(e,'club_applications',v=>({club_name:String(v.get('club_name')),registration_number:String(v.get('registration_number')||''),province:String(v.get('province')||''),municipality:String(v.get('municipality')||''),home_ground:String(v.get('home_ground')||''),contact_person:String(v.get('contact_person')),contact_email:String(v.get('contact_email')),contact_phone:String(v.get('contact_phone')),logo_path:String(v.get('logo_url')||'')}))}>
+            <form className="application-card" onSubmit={submitClubApplication}>
               <p className="card-tag">SAFA DEVELOPMENT LEAGUE</p><h3>Club participation application</h3>
               <p>Only clubs apply here. Once approved, the club receives access to its private portal to register U13 and U15 squads.</p>
-              <label>Club name<input name="club_name" required/></label><label>Club registration number (if applicable)<input name="registration_number"/></label><label>Province<input name="province" required/></label><label>Municipality / area<input name="municipality" required/></label><label>Home ground<input name="home_ground"/></label><label>Club representative<input name="contact_person" required/></label><label>Contact email<input name="contact_email" type="email" required/></label><label>Contact phone<input name="contact_phone" type="tel" required/></label><label>Club logo URL (temporary)<input name="logo_url" type="url"/></label>
+              <label>Club name<input name="club_name" required/></label><label>Club registration number (if applicable)<input name="registration_number"/></label><label>Province<input name="province" required/></label><label>Municipality / area<input name="municipality" required/></label><label>Home ground<input name="home_ground"/></label><label>Club representative<input name="contact_person" required/></label><label>Contact email<input name="contact_email" type="email" required/></label><label>Contact phone<input name="contact_phone" type="tel" required/></label><label>Attach club logo (PNG, JPG, WEBP or SVG; max 2 MB)<input name="club_logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"/></label>
               <button className="button button-primary" disabled={formBusy}>Submit club application →</button>
               <p className="small-note">After approval, club login access will be issued securely. Player registrations are handled inside the club portal, not by the public.</p>
             </form>
