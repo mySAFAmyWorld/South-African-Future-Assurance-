@@ -29,9 +29,10 @@ const adminTables = [
 function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [view, setView] = useState<'home' | 'auth' | 'dashboard'>('home');
-  const [authMode, setAuthMode] = useState<'login' | 'register' | 'reset'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'reset' | 'newPassword'>('login');
   const [user, setUser] = useState<User | null>(null);
   const [staffRole, setStaffRole] = useState<string | null>(null);
+  const [roleLoading, setRoleLoading] = useState(false);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -47,8 +48,13 @@ function App() {
   useEffect(() => {
     if (!supabase) return;
     supabase.auth.getUser().then(({ data }) => setUser(data.user));
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
+      if (event === 'PASSWORD_RECOVERY') {
+        setAuthMode('newPassword');
+        setView('auth');
+        setNotice('Choose a new password for your SAFA account.');
+      }
     });
     return () => listener.subscription.unsubscribe();
   }, []);
@@ -57,13 +63,15 @@ function App() {
     let active = true;
     async function loadRole() {
       setStaffRole(null);
+      setRoleLoading(Boolean(user));
       setStats({});
       setRecentMessages([]);
-      if (!supabase || !user) return;
+      if (!supabase || !user) { setRoleLoading(false); return; }
       const { data, error: roleError } = await supabase
         .from('staff_roles').select('role').eq('user_id', user.id).maybeSingle();
       if (!active) return;
       if (!roleError && data?.role) setStaffRole(data.role);
+      setRoleLoading(false);
     }
     loadRole();
     return () => { active = false; };
@@ -119,6 +127,12 @@ function App() {
         if (resetError) throw resetError;
         setNotice('If an account exists for this email, a password-reset link has been sent.');
         setAuthMode('login');
+      } else if (authMode === 'newPassword') {
+        const { error: updateError } = await supabase.auth.updateUser({ password });
+        if (updateError) throw updateError;
+        setNotice('Your password has been updated successfully.');
+        setAuthMode('login');
+        setView('home');
       } else {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (signInError) throw signInError;
@@ -142,15 +156,15 @@ function App() {
         <div className="account-top"><a className="brand" href="#home" onClick={() => setView('home')}><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a><button className="account-back" onClick={() => setView('home')}>Back to website</button></div>
         <main className="account-card">
           <p className="eyebrow blue">MY SAFA MY WORLD</p>
-          <h1>{authMode === 'register' ? 'Join the movement.' : authMode === 'reset' ? 'Reset your password.' : 'Welcome back.'}</h1>
-          <p className="account-intro">{authMode === 'register' ? 'Create your SAFA member account to get involved and access opportunities.' : authMode === 'reset' ? 'Enter your email address and we will send a password-reset link.' : 'Sign in to access your SAFA member account.'}</p>
+          <h1>{authMode === 'register' ? 'Join the movement.' : authMode === 'reset' ? 'Reset your password.' : authMode === 'newPassword' ? 'Choose a new password.' : 'Welcome back.'}</h1>
+          <p className="account-intro">{authMode === 'register' ? 'Create your SAFA member account to get involved and access opportunities.' : authMode === 'reset' ? 'Enter your email address and we will send a password-reset link.' : authMode === 'newPassword' ? 'Enter a new password of at least 8 characters.' : 'Sign in to access your SAFA member account.'}</p>
           {notice && <div className="account-alert success" role="status">{notice}</div>}
           {error && <div className="account-alert error" role="alert">{error}</div>}
           <form className="account-form" onSubmit={handleAuth}>
             {authMode === 'register' && <label>Full name<input value={fullName} onChange={e=>setFullName(e.target.value)} autoComplete="name" required minLength={2} placeholder="Your full name"/></label>}
-            <label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" required placeholder="you@example.com"/></label>
-            {authMode !== 'reset' && <label>Password<div className="password-field"><input type={showPassword?'text':'password'} value={password} onChange={e=>setPassword(e.target.value)} autoComplete={authMode==='register'?'new-password':'current-password'} required minLength={authMode==='register'?8:1} placeholder={authMode==='register'?'At least 8 characters':'Your password'}/><button type="button" onClick={()=>setShowPassword(!showPassword)}>{showPassword?'Hide':'Show'}</button></div>{authMode==='register' && <small>Use at least 8 characters. Keep your password private.</small>}</label>}
-            <button className="button button-primary account-submit" type="submit" disabled={busy || !isSupabaseConfigured}>{busy?'Please wait…':authMode==='register'?'Create account':authMode==='reset'?'Send reset link':'Sign in'} <span>→</span></button>
+            {authMode !== 'newPassword' && <label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" required placeholder="you@example.com"/></label>}
+            {authMode !== 'reset' && <label>Password<div className="password-field"><input type={showPassword?'text':'password'} value={password} onChange={e=>setPassword(e.target.value)} autoComplete={authMode==='login'?'current-password':'new-password'} required minLength={authMode==='login'?1:8} placeholder={authMode==='register'?'At least 8 characters':'Your password'}/><button type="button" onClick={()=>setShowPassword(!showPassword)}>{showPassword?'Hide':'Show'}</button></div>{authMode==='register' && <small>Use at least 8 characters. Keep your password private.</small>}</label>}
+            <button className="button button-primary account-submit" type="submit" disabled={busy || !isSupabaseConfigured}>{busy?'Please wait…':authMode==='register'?'Create account':authMode==='reset'?'Send reset link':authMode==='newPassword'?'Update password':'Sign in'} <span>→</span></button>
           </form>
           <div className="account-links">
             {authMode==='login' && <><button onClick={()=>{setAuthMode('reset');setNotice('');setError('');}}>Forgot password?</button><p>New to SAFA? <button onClick={()=>{setAuthMode('register');setNotice('');setError('');}}>Create an account</button></p></>}
@@ -169,7 +183,7 @@ function App() {
         <header className="admin-header"><a className="brand" href="#home" onClick={()=>setView('home')}><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a><div><span className="admin-user">{user?.email}</span><button className="account-back" onClick={signOut}>Sign out</button></div></header>
         <main className="admin-main">
           <p className="eyebrow blue">SAFA MANAGEMENT</p><h1>Administration dashboard</h1>
-          {!user ? <section className="admin-pending"><h2>Staff sign-in required</h2><p>This area is restricted to authorised SAFA staff.</p><button className="button button-primary" onClick={()=>openAuth('login')}>Sign in securely</button></section> : !staffRole ? <section className="admin-pending"><h2>Administrator access not yet assigned</h2><p>Your account is signed in, but it does not currently have a staff role. For security, administrator access must be assigned by the database owner after verifying the intended administrator's email.</p><p>Signed in as <strong>{user.email}</strong></p><button className="button button-primary" onClick={()=>setView('home')}>Return to website</button></section> : <>
+          {!user ? <section className="admin-pending"><h2>Staff sign-in required</h2><p>This area is restricted to authorised SAFA staff.</p><button className="button button-primary" onClick={()=>openAuth('login')}>Sign in securely</button></section> : roleLoading ? <section className="admin-pending"><p>Checking your staff permissions…</p></section> : !staffRole ? <section className="admin-pending"><h2>Administrator access not yet assigned</h2><p>Your account is signed in, but it does not currently have a staff role. For security, administrator access must be assigned by the database owner after verifying the intended administrator's email.</p><p>Signed in as <strong>{user.email}</strong></p><button className="button button-primary" onClick={()=>setView('home')}>Return to website</button></section> : <>
             <p className="admin-welcome">Signed in with <strong>{staffRole.replace('_',' ')}</strong> permissions.</p>
             <div className="admin-stats">{adminTables.map(([label])=><article key={label}><span>{label}</span><strong>{stats[label] ?? '—'}</strong></article>)}</div>
             <section className="admin-list"><div className="admin-list-head"><div><p className="eyebrow blue">INBOX</p><h2>Recent contact enquiries</h2></div><span>{recentMessages.length} shown</span></div>
