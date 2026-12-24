@@ -240,6 +240,21 @@ function App() {
           <div className="section-kicker">TAKE THE NEXT STEP <span>04</span></div>
           <div className="section-heading"><div><p className="eyebrow blue">GET CONNECTED</p><h2>Put your plans<br /><em>into motion.</em></h2></div><p>Use the forms below to apply for a programme or contact the SAFA team. Submissions are sent to the SAFA database for follow-up.</p></div>
           {formMessage && <p className="form-feedback" role="status">{formMessage}</p>}
+          {user ? <div className="application-grid">
+            <form className="application-card" onSubmit={e=>submitPublicForm(e,'membership_applications',v=>({user_id:user.id,membership_type:String(v.get('membership_type')),motivation:String(v.get('motivation')||'')}))}>
+              <p className="card-tag">SAFA MEMBERSHIP</p><h3>Apply for membership</h3>
+              <label>Membership option<select name="membership_type" defaultValue="annual"><option value="annual">Annual membership</option><option value="five_year">Five-year membership</option><option value="lifetime">Lifetime membership</option></select></label>
+              <label>Why would you like to join SAFA?<textarea name="motivation" rows={4}/></label>
+              <button className="button button-primary" disabled={formBusy}>Submit membership application →</button>
+            </form>
+            <form className="application-card" onSubmit={e=>submitPublicForm(e,'jobseeker_profiles',v=>({user_id:user.id,highest_qualification:String(v.get('qualification')||''),field_of_interest:String(v.get('interest')||''),skills:String(v.get('skills')||'').split(',').map(s=>s.trim()).filter(Boolean),experience_summary:String(v.get('experience')||''),consent_to_opportunity_contact:v.get('consent')==='on',visibility:'staff_only'}))}>
+              <p className="card-tag">UNEMPLOYMENT DATABASE</p><h3>Create your job-seeker profile</h3>
+              <label>Highest qualification<input name="qualification"/></label><label>Field of interest<input name="interest"/></label><label>Skills (separate with commas)<input name="skills" placeholder="Computer skills, administration, driving"/></label><label>Work experience<textarea name="experience" rows={3}/></label>
+              <label className="consent-row"><input type="checkbox" name="consent"/> I agree that authorised SAFA staff may contact me about relevant opportunities.</label>
+              <button className="button button-primary" disabled={formBusy}>Save job-seeker profile →</button>
+              <p className="small-note">CV file upload will be added after secure document storage is configured. Your profile is private to you and authorised SAFA staff.</p>
+            </form>
+          </div> : <div className="application-card sign-in-prompt"><p className="card-tag">MEMBER SERVICES</p><h3>Sign in to apply for membership or create your job-seeker profile.</h3><button className="button button-primary" onClick={()=>openAuth('login')}>Member sign in →</button><button className="text-link" onClick={()=>openAuth('register')}>Create a SAFA account</button></div>}
           <div className="application-grid">
             <form className="application-card" onSubmit={e=>submitPublicForm(e,'education_leap_enquiries',v=>({learner_name:String(v.get('learner_name')),grade:Number(v.get('grade')),school:String(v.get('school')||''),guardian_name:String(v.get('guardian_name')||''),guardian_phone:String(v.get('guardian_phone')||''),subjects_needing_support:String(v.get('subjects')||'').split(',').map(s=>s.trim()).filter(Boolean),message:String(v.get('message')||''),user_id:user?.id||null}))}>
               <p className="card-tag">EDUCATION LEAP</p><h3>Grade 9 & 10 learner enquiry</h3>
