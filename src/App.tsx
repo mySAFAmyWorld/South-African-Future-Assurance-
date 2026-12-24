@@ -47,6 +47,7 @@ function App() {
   const [formBusy, setFormBusy] = useState(false);
   const [leagueStandings, setLeagueStandings] = useState<any[]>([]);
   const [leagueScorers, setLeagueScorers] = useState<any[]>([]);
+  const [leagueClubs, setLeagueClubs] = useState<any[]>([]);
 
   async function submitPublicForm(event: FormEvent<HTMLFormElement>, table: string, build: (values: FormData) => Record<string, unknown>) {
     event.preventDefault();
@@ -71,7 +72,9 @@ function App() {
     Promise.all([
       supabase.from('league_public_standings').select('*'),
       supabase.from('league_public_scorers').select('*'),
-    ]).then(([standings, scorers]) => {
+      supabase.from('league_public_clubs').select('*').order('club_name'),
+    ]).then(([standings, scorers, clubs]) => {
+      setLeagueClubs(clubs.data ?? []);
       setLeagueStandings((standings.data ?? []).sort((a: any, b: any) => b.points-a.points || b.goal_difference-a.goal_difference || b.goals_for-a.goals_for));
       setLeagueScorers((scorers.data ?? []).sort((a: any, b: any) => b.goals-a.goals || b.assists-a.assists));
     });
@@ -290,6 +293,8 @@ function App() {
         <section className="section-wrap league-public" id="league-table">
           <div className="section-kicker">SAFA DEVELOPMENT LEAGUE <span>03</span></div>
           <div className="section-heading"><div><p className="eyebrow blue">U13 & U15 FOOTBALL</p><h2>Clubs. Teams.<br /><em>Future champions.</em></h2></div><p>Standings update from recorded match results: 3 points for a win, 1 for a draw and 0 for a loss. Teams level on points are ordered by goal difference, then goals scored.</p></div>
+          <h3>Participating clubs</h3>
+          <div className="application-grid">{leagueClubs.map(club=><article className="application-card" key={club.id}>{club.logo_path&&<img src={club.logo_path} alt={club.club_name+' logo'} style={{maxWidth:96,maxHeight:96,objectFit:'contain'}}/>}<h3>{club.club_name}</h3><p>{club.municipality || ''}{club.province ? ', '+club.province : ''}</p><p>U13 players: {club.u13_players} · U15 players: {club.u15_players}</p></article>)}{leagueClubs.length===0&&<p>Approved participating clubs will appear here.</p>}</div>
           <h3>League standings</h3>
           {(['U13','U15'] as const).map(div=><div className="application-card" key={div}><h3>{div} table</h3><div className="table-scroll"><table><thead><tr><th>Club</th><th>MP</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr></thead><tbody>{leagueStandings.filter(x=>x.division===div).map(x=><tr key={x.club_id}><td>{x.club_name}</td><td>{x.played}</td><td>{x.won}</td><td>{x.drawn}</td><td>{x.lost}</td><td>{x.goals_for}</td><td>{x.goals_against}</td><td>{x.goal_difference}</td><td><strong>{x.points}</strong></td></tr>)}</tbody></table></div>{leagueStandings.filter(x=>x.division===div).length===0&&<p>Standings will appear after the first match result is recorded.</p>}</div>)}
           <div className="application-grid"><div className="application-card"><h3>Top goal scorers</h3>{leagueScorers.slice(0,10).map(x=><p key={x.player_id}>{x.full_name} · {x.club_name} — <strong>{x.goals} goals</strong></p>)}{leagueScorers.length===0&&<p>Player statistics will appear after match results are entered.</p>}</div><div className="application-card"><h3>Most assists</h3>{[...leagueScorers].sort((a,b)=>b.assists-a.assists||b.goals-a.goals).slice(0,10).map(x=><p key={x.player_id}>{x.full_name} · {x.club_name} — <strong>{x.assists} assists</strong></p>)}{leagueScorers.length===0&&<p>Assist statistics will appear after match results are entered.</p>}</div></div>
