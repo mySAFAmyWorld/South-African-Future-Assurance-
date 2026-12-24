@@ -43,6 +43,26 @@ function App() {
   const [stats, setStats] = useState<Record<string, number>>({});
   const [recentMessages, setRecentMessages] = useState<Array<{id:string;full_name:string;email:string;subject:string|null;message:string;created_at:string}>>([]);
 
+  const [formMessage, setFormMessage] = useState('');
+  const [formBusy, setFormBusy] = useState(false);
+
+  async function submitPublicForm(event: FormEvent<HTMLFormElement>, table: string, build: (values: FormData) => Record<string, unknown>) {
+    event.preventDefault();
+    setFormMessage('');
+    if (!supabase) { setFormMessage('The application system is temporarily unavailable. Please email myafamyworld@gmail.com.'); return; }
+    setFormBusy(true);
+    try {
+      const values = new FormData(event.currentTarget);
+      const payload = build(values);
+      const { error: saveError } = await supabase.from(table).insert(payload);
+      if (saveError) throw saveError;
+      event.currentTarget.reset();
+      setFormMessage('Thank you. Your information has been submitted to SAFA successfully.');
+    } catch (err) {
+      setFormMessage(err instanceof Error ? err.message : 'We could not submit this form. Please try again.');
+    } finally { setFormBusy(false); }
+  }
+
   const closeMenu = () => setMenuOpen(false);
 
   useEffect(() => {
@@ -213,8 +233,43 @@ function App() {
         <section className="intro section-wrap" id="about"><div className="section-kicker">WHO WE ARE <span>01</span></div><div className="intro-grid"><h2>We are who<br /><em>we think we are.</em></h2><div className="intro-copy"><p className="large-copy">South African Future Assurance (SAFA) is committed to helping young people and communities turn potential into progress.</p><p>We work to widen access to opportunity through education, mentorship, sport, culture, skills development and community participation. Our vision is a future shaped by people who have the confidence and support to create it.</p><a className="under-link" href="#opportunities">Explore what we do <span>→</span></a></div></div></section>
         <section className="mission-band"><div className="mission-inner"><span className="quote-mark">“</span><p>Let's walk tall.<br /><strong>We can't be ignored forever.</strong></p><span className="mission-label">A MESSAGE TO THE NEXT GENERATION</span></div></section>
         <section className="programmes section-wrap" id="opportunities"><div className="section-kicker">OUR WORK <span>02</span></div><div className="section-heading"><div><p className="eyebrow blue">TURNING PURPOSE INTO ACTION</p><h2>Where potential<br /><em>meets opportunity.</em></h2></div><p>Explore the programmes and platforms through which SAFA supports young people and strengthens communities.</p></div><div className="programme-grid">{programmes.map(item=><article className="programme-card" key={item.number}><div className="card-top"><span>{item.number}</span><span className="card-arrow">↗</span></div><p className="card-tag">{item.tag}</p><h3>{item.title}</h3><p className="card-text">{item.text}</p><a href="#membership" aria-label={`Learn about ${item.title}`}>Learn more <span>→</span></a></article>)}</div></section>
-        <section className="education-panel" id="education"><div className="education-copy"><p className="eyebrow">THE NEXT GENERATION</p><h2>Education is a<br /><em>launchpad.</em></h2><p>Education Leap is designed to support Grade 9 and Grade 10 learners with learning guidance, subject direction and the confidence to plan their futures.</p><a className="button button-light" href="#contact">Explore Education Leap <span>→</span></a></div><div className="education-stats"><div><strong>09</strong><span>GRADE 9</span></div><div><strong>10</strong><span>GRADE 10</span></div><p>Learn with purpose.<br />Choose your path.</p></div></section>
+        <section className="education-panel" id="education"><div className="education-copy"><p className="eyebrow">THE NEXT GENERATION</p><h2>Education is a<br /><em>launchpad.</em></h2><p>Education Leap is designed to support Grade 9 and Grade 10 learners with learning guidance, subject direction and the confidence to plan their futures.</p><a className="button button-light" href="#apply">Apply for Education Leap <span>→</span></a></div><div className="education-stats"><div><strong>09</strong><span>GRADE 9</span></div><div><strong>10</strong><span>GRADE 10</span></div><p>Learn with purpose.<br />Choose your path.</p></div></section>
         <section className="simple-sections section-wrap" id="membership"><div className="section-kicker">GET INVOLVED <span>03</span></div><div className="involvement-grid"><div><p className="eyebrow blue">YOUR PLACE IN SAFA</p><h2>Be part of<br /><em>the future.</em></h2><p>Membership is an opportunity to connect, participate and contribute to a growing community of people who believe in creating positive change.</p><button className="button button-primary" onClick={()=>openAuth('register')}>Join SAFA <span>→</span></button></div><div className="involvement-list"><a id="mentor" href="#contact"><span>01</span><strong>Your Mentor</strong><span>↗</span></a><a id="league" href="#contact"><span>02</span><strong>U13 & U15 Development League</strong><span>↗</span></a><a id="culture" href="#contact"><span>03</span><strong>Arts, Culture & Events</strong><span>↗</span></a><a id="events" href="#contact"><span>04</span><strong>Events Calendar</strong><span>↗</span></a><a href="#contact"><span>05</span><strong>SAFA Publications</strong><span>↗</span></a><a href="#contact"><span>06</span><strong>Partnerships & Sponsorships</strong><span>↗</span></a></div></div></section>
+        <section className="section-wrap safa-applications" id="apply">
+          <div className="section-kicker">TAKE THE NEXT STEP <span>04</span></div>
+          <div className="section-heading"><div><p className="eyebrow blue">GET CONNECTED</p><h2>Put your plans<br /><em>into motion.</em></h2></div><p>Use the forms below to apply for a programme or contact the SAFA team. Submissions are sent to the SAFA database for follow-up.</p></div>
+          {formMessage && <p className="form-feedback" role="status">{formMessage}</p>}
+          <div className="application-grid">
+            <form className="application-card" onSubmit={e=>submitPublicForm(e,'education_leap_enquiries',v=>({learner_name:String(v.get('learner_name')),grade:Number(v.get('grade')),school:String(v.get('school')||''),guardian_name:String(v.get('guardian_name')||''),guardian_phone:String(v.get('guardian_phone')||''),subjects_needing_support:String(v.get('subjects')||'').split(',').map(s=>s.trim()).filter(Boolean),message:String(v.get('message')||''),user_id:user?.id||null}))}>
+              <p className="card-tag">EDUCATION LEAP</p><h3>Grade 9 & 10 learner enquiry</h3>
+              <label>Learner full name<input name="learner_name" required minLength={2}/></label>
+              <label>Grade<select name="grade" required defaultValue=""><option value="" disabled>Select grade</option><option value="9">Grade 9</option><option value="10">Grade 10</option></select></label>
+              <label>School<input name="school"/></label><label>Parent / guardian name<input name="guardian_name"/></label><label>Guardian phone<input name="guardian_phone" type="tel"/></label>
+              <label>Subjects needing support (separate with commas)<input name="subjects" placeholder="Mathematics, Science, English"/></label><label>How can we help?<textarea name="message" rows={3}/></label>
+              <button className="button button-primary" disabled={formBusy}>Submit learner enquiry →</button>
+            </form>
+            <form className="application-card" onSubmit={e=>submitPublicForm(e,'mentor_requests',v=>({applicant_name:String(v.get('name')),email:String(v.get('email')||''),phone:String(v.get('phone')||''),interests:String(v.get('interests')||''),support_needed:String(v.get('support')||''),user_id:user?.id||null}))}>
+              <p className="card-tag">YOUR MENTOR</p><h3>Request a mentor</h3>
+              <label>Full name<input name="name" required/></label><label>Email<input name="email" type="email"/></label><label>Phone<input name="phone" type="tel"/></label><label>Interests<input name="interests" placeholder="Career, business, education, sport"/></label><label>What guidance do you need?<textarea name="support" rows={3}/></label>
+              <button className="button button-primary" disabled={formBusy}>Request a mentor →</button>
+            </form>
+            <form className="application-card" onSubmit={e=>submitPublicForm(e,'league_registrations',v=>({player_name:String(v.get('player_name')),date_of_birth:String(v.get('dob')||'')||null,age_group:String(v.get('age_group')),guardian_name:String(v.get('guardian')),guardian_phone:String(v.get('guardian_phone')),club_or_school:String(v.get('club')||''),user_id:user?.id||null}))}>
+              <p className="card-tag">DEVELOPMENT LEAGUE</p><h3>U13 & U15 player registration</h3>
+              <label>Player full name<input name="player_name" required/></label><label>Date of birth<input name="dob" type="date"/></label><label>Age group<select name="age_group" defaultValue="U13"><option>U13</option><option>U15</option></select></label><label>Parent / guardian name<input name="guardian" required/></label><label>Guardian phone<input name="guardian_phone" type="tel" required/></label><label>Club or school<input name="club"/></label>
+              <button className="button button-primary" disabled={formBusy}>Register player →</button>
+            </form>
+            <form className="application-card" onSubmit={e=>submitPublicForm(e,'volunteer_applications',v=>({full_name:String(v.get('name')),email:String(v.get('email')||''),phone:String(v.get('phone')||''),area:String(v.get('area')||''),interests:String(v.get('interests')||''),availability:String(v.get('availability')||''),user_id:user?.id||null}))}>
+              <p className="card-tag">COMMUNITY & VOLUNTEERING</p><h3>Become a volunteer</h3>
+              <label>Full name<input name="name" required/></label><label>Email<input name="email" type="email"/></label><label>Phone<input name="phone" type="tel"/></label><label>Your area / community<input name="area"/></label><label>How would you like to help?<textarea name="interests" rows={3}/></label><label>Availability<input name="availability" placeholder="Weekends, weekdays, school holidays"/></label>
+              <button className="button button-primary" disabled={formBusy}>Apply to volunteer →</button>
+            </form>
+            <form className="application-card" onSubmit={e=>submitPublicForm(e,'contact_messages',v=>({full_name:String(v.get('name')),email:String(v.get('email')),subject:String(v.get('subject')||''),message:String(v.get('message'))}))}>
+              <p className="card-tag">CONTACT SAFA</p><h3>Send us a message</h3>
+              <label>Your name<input name="name" required/></label><label>Email<input name="email" type="email" required/></label><label>Subject<input name="subject"/></label><label>Message<textarea name="message" rows={4} required/></label>
+              <button className="button button-primary" disabled={formBusy}>Send message →</button>
+            </form>
+          </div>
+        </section>
         <section className="contact-band" id="contact"><div><p className="eyebrow">LET'S BUILD WHAT'S NEXT</p><h2>Your future has<br /><em>a place here.</em></h2></div><a className="button button-light" href="mailto:myafamyworld@gmail.com">Contact SAFA <span>↗</span></a></section>
       </main>
       <footer className="footer"><a className="brand footer-brand" href="#home"><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a><p>We don't predict the future. We create the future.</p><div className="footer-bottom"><span>© {new Date().getFullYear()} South African Future Assurance</span><span>MY SAFA MY WORLD</span><button onClick={()=>setView('dashboard')}>Staff access</button><a href="#home">Back to top ↑</a></div></footer>
