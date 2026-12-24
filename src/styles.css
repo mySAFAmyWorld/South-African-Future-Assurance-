@@ -36,3 +36,9 @@
 .application-card .button:disabled{opacity:.55}
 .form-feedback{background:#eaf5ff;color:#143c77;border-radius:10px;padding:14px;font-size:13px}
 @media(max-width:700px){.application-grid{grid-template-columns:1fr}.application-card{padding:20px}}
+
+.application-card .consent-row{display:flex;grid-template-columns:auto 1fr;align-items:flex-start;font-weight:500;line-height:1.5}
+.application-card .consent-row input{width:auto;margin-top:2px}
+.small-note{font-size:11px;line-height:1.6;color:#718098;margin:0}
+.sign-in-prompt{max-width:620px;margin-top:28px}
+.sign-in-prompt .text-link{background:none;border:0;text-align:left;cursor:pointer;color:var(--blue)}
