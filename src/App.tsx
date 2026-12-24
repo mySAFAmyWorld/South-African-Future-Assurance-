@@ -50,13 +50,14 @@ function App() {
     event.preventDefault();
     setFormMessage('');
     if (!supabase) { setFormMessage('The application system is temporarily unavailable. Please email myafamyworld@gmail.com.'); return; }
+    const form = event.currentTarget;
     setFormBusy(true);
     try {
-      const values = new FormData(event.currentTarget);
+      const values = new FormData(form);
       const payload = build(values);
       const { error: saveError } = await supabase.from(table).insert(payload);
       if (saveError) throw saveError;
-      event.currentTarget.reset();
+      form.reset();
       setFormMessage('Thank you. Your information has been submitted to SAFA successfully.');
     } catch (err) {
       setFormMessage(err instanceof Error ? err.message : 'We could not submit this form. Please try again.');
