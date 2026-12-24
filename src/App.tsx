@@ -55,7 +55,7 @@ function App() {
     try {
       const values = new FormData(form);
       const payload = build(values);
-      const { error: saveError } = await supabase.from(table).insert(payload);
+      const { error: saveError } = await (supabase as any).from(table).insert(payload);
       if (saveError) throw saveError;
       form.reset();
       setFormMessage('Thank you. Your information has been submitted to SAFA successfully.');
