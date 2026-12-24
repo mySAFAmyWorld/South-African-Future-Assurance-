@@ -5,7 +5,7 @@ import { isSupabaseConfigured, supabase } from './lib/supabase';
 const navigation = [
   ['About SAFA', 'about'], ['Membership', 'membership'], ['Opportunities', 'opportunities'],
   ['Education Leap', 'education'], ['Your Mentor', 'mentor'], ['Development League', 'league'],
-  ['Arts & Culture', 'culture'], ['Events', 'events'],
+  ['Arts & Culture', 'culture'], ['Events', 'events'], ['Partnerships', 'partnerships'],
 ];
 
 const programmes = [
@@ -17,9 +17,24 @@ const programmes = [
   { number: '06', title: 'Community & Volunteering', text: 'Take part in local initiatives and help build stronger, more connected communities.', tag: 'Community' },
 ];
 
+const southAfricanDistricts: Record<string, string[]> = {
+'Eastern Cape':['Alfred Nzo','Amathole','Chris Hani','Joe Gqabi','OR Tambo','Sarah Baartman','Nelson Mandela Bay','Buffalo City'],
+'Free State':['Fezile Dabi','Lejweleputswa','Mangaung','Thabo Mofutsanyana','Xhariep'],
+'Gauteng':['City of Ekurhuleni','City of Johannesburg','City of Tshwane','Sedibeng','West Rand'],
+'KwaZulu-Natal':['Amajuba','eThekwini','Harry Gwala','iLembe','King Cetshwayo','Ugu','uMgungundlovu','uMkhanyakude','uMzinyathi','Zululand'],
+'Limpopo':['Capricorn','Mopani','Sekhukhune','Vhembe','Waterberg'],
+'Mpumalanga':['Ehlanzeni','Gert Sibande','Nkangala'],
+'Northern Cape':['Frances Baard','John Taolo Gaetsewe','Namakwa','Pixley ka Seme','ZF Mgcawu'],
+'North West':['Bojanala','Dr Kenneth Kaunda','Dr Ruth Segomotsi Mompati','Ngaka Modiri Molema'],
+'Western Cape':['Cape Winelands','Central Karoo','City of Cape Town','Garden Route','Overberg','West Coast']
+};
+const southAfricanProvinces = Object.keys(southAfricanDistricts);
+
 const adminTables = [
   ['Membership applications', 'membership_applications'],
   ['Job seeker profiles', 'jobseeker_profiles'],
+  ['Employment opportunities', 'safa_opportunities'],
+  ['Partner / sponsor requests', 'safa_partner_requests'],
   ['Education Leap enquiries', 'education_leap_enquiries'],
   ['Mentor requests', 'mentor_requests'],
   ['League registrations', 'league_registrations'],
@@ -50,6 +65,9 @@ function App() {
   const [leagueClubs, setLeagueClubs] = useState<any[]>([]);
   const [educationSchools, setEducationSchools] = useState<any[]>([]);
   const [selectedEducationSchool, setSelectedEducationSchool] = useState('');
+  const [employmentProvince, setEmploymentProvince] = useState('');
+  const [employmentDistrict, setEmploymentDistrict] = useState('');
+  const [opportunities, setOpportunities] = useState<any[]>([]);
 
   async function submitPublicForm(event: FormEvent<HTMLFormElement>, table: string, build: (values: FormData) => Record<string, unknown>) {
     event.preventDefault();
@@ -76,8 +94,10 @@ function App() {
       supabase.from('league_public_scorers').select('*'),
       supabase.from('league_public_clubs').select('*').order('club_name'),
       supabase.from('education_public_schools').select('*').order('school_name'),
+      supabase.from('safa_opportunities').select('*').eq('status','published').order('partner_featured',{ascending:false}).order('created_at',{ascending:false}),
     ]).then(([standings, scorers, clubs, schools]) => {
       setEducationSchools(schools.data ?? []);
+      setOpportunities(jobs.data ?? []);
       setLeagueClubs(clubs.data ?? []);
       setLeagueStandings((standings.data ?? []).sort((a: any, b: any) => b.points-a.points || b.goal_difference-a.goal_difference || b.goals_for-a.goals_for));
       setLeagueScorers((scorers.data ?? []).sort((a: any, b: any) => b.goals-a.goals || b.assists-a.assists));
@@ -114,6 +134,45 @@ function App() {
       setEducationSchools(data ?? []);
     } catch (err) {
       setFormMessage(err instanceof Error ? err.message : 'Learner registration failed. Please try again.');
+    } finally { setFormBusy(false); }
+  }
+
+
+  async function submitJobseekerProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormMessage('');
+    if (!supabase || !user) { setFormMessage('Please sign in before creating your employment profile.'); return; }
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    setFormBusy(true);
+    try {
+      const cv = values.get('cv_file') as File;
+      let cvPath: string | null = null;
+      if (cv && cv.size > 0) {
+        const allowed = ['application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+        if (!allowed.includes(cv.type) || cv.size > 5 * 1024 * 1024) throw new Error('Upload a PDF or Word CV no larger than 5 MB.');
+        const safeName = cv.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+        cvPath = user.id + '/' + crypto.randomUUID() + '-' + safeName;
+        const { error: uploadError } = await supabase.storage.from('safa-cvs').upload(cvPath, cv, {contentType:cv.type,upsert:false});
+        if (uploadError) throw uploadError;
+      }
+      const qualifications = String(values.get('qualifications') || '').split(',').map(x=>x.trim()).filter(Boolean);
+      const skills = String(values.get('skills') || '').split(',').map(x=>x.trim()).filter(Boolean);
+      const payload = {
+        user_id:user.id, full_name:String(values.get('full_name')||''), phone:String(values.get('phone')||''),
+        province:employmentProvince, district:employmentDistrict, municipality:String(values.get('municipality')||''),
+        town:String(values.get('town')||''), area:String(values.get('area')||''),
+        highest_qualification:qualifications[0]||'', qualifications, field_of_interest:String(values.get('interest')||''),
+        skills, experience_summary:String(values.get('experience')||''), years_experience:Number(values.get('years_experience')||0),
+        cv_path:cvPath, consent_to_opportunity_contact:values.get('consent')==='on', visibility:'staff_only',
+        profile_completed_at:new Date().toISOString(), updated_at:new Date().toISOString()
+      };
+      const { error: saveError } = await supabase.from('jobseeker_profiles').upsert(payload,{onConflict:'user_id'});
+      if (saveError) throw saveError;
+      form.reset(); setEmploymentProvince(''); setEmploymentDistrict('');
+      setFormMessage('Your employment profile has been saved securely. SAFA can now match your qualifications to suitable opportunities.');
+    } catch (err) {
+      setFormMessage(err instanceof Error ? err.message : 'We could not save your employment profile. Please try again.');
     } finally { setFormBusy(false); }
   }
 
@@ -351,14 +410,59 @@ function App() {
               <label>Why would you like to join SAFA?<textarea name="motivation" rows={4}/></label>
               <button className="button button-primary" disabled={formBusy}>Submit membership application →</button>
             </form>
-            <form className="application-card" onSubmit={e=>submitPublicForm(e,'jobseeker_profiles',v=>({user_id:user.id,highest_qualification:String(v.get('qualification')||''),field_of_interest:String(v.get('interest')||''),skills:String(v.get('skills')||'').split(',').map(s=>s.trim()).filter(Boolean),experience_summary:String(v.get('experience')||''),consent_to_opportunity_contact:v.get('consent')==='on',visibility:'staff_only'}))}>
-              <p className="card-tag">UNEMPLOYMENT DATABASE</p><h3>Create your job-seeker profile</h3>
-              <label>Highest qualification<input name="qualification"/></label><label>Field of interest<input name="interest"/></label><label>Skills (separate with commas)<input name="skills" placeholder="Computer skills, administration, driving"/></label><label>Work experience<textarea name="experience" rows={3}/></label>
-              <label className="consent-row"><input type="checkbox" name="consent"/> I agree that authorised SAFA staff may contact me about relevant opportunities.</label>
-              <button className="button button-primary" disabled={formBusy}>Save job-seeker profile →</button>
-              <p className="small-note">CV file upload will be added after secure document storage is configured. Your profile is private to you and authorised SAFA staff.</p>
-            </form>
+
+            <form className="application-card employment-form" onSubmit={submitJobseekerProfile}>
+              <p className="card-tag">SAFA EMPLOYMENT DATABASE</p><h3>Build your employment profile</h3>
+              <p className="small-note">Choose your province, district, municipality, town and area. Area is optional if it is not available.</p>
+              <div className="province-map" aria-label="Select your South African province">
+                {southAfricanProvinces.map(province=><button type="button" key={province} className={employmentProvince===province?'province-tile selected':'province-tile'} onClick={()=>{setEmploymentProvince(province);setEmploymentDistrict('');}}>{province}</button>)}
+              </div>
+              <label>Province<select required value={employmentProvince} onChange={e=>{setEmploymentProvince(e.target.value);setEmploymentDistrict('');}}><option value="">Choose province</option>{southAfricanProvinces.map(p=><option key={p}>{p}</option>)}</select></label>
+              <label>District<select required value={employmentDistrict} onChange={e=>setEmploymentDistrict(e.target.value)} disabled={!employmentProvince}><option value="">Choose district</option>{(southAfricanDistricts[employmentProvince]||[]).map(d=><option key={d}>{d}</option>)}</select></label>
+              <label>Municipality<input name="municipality" required placeholder="Enter your municipality"/></label>
+              <label>Town / village<input name="town" required placeholder="Enter your town or village"/></label>
+              <label>Area / section (optional)<input name="area" placeholder="Area, extension or section if available"/></label>
+              <label>Full name and surname<input name="full_name" required defaultValue={user?.user_metadata?.full_name||''}/></label>
+              <label>Contact phone number<input name="phone" type="tel" required placeholder="e.g. 060 000 0000"/></label>
+              <label>Qualifications (separate multiple qualifications with commas)<textarea name="qualifications" rows={3} required placeholder="Grade 12, N6 Business Management, National Diploma in IT"/></label>
+              <label>Field of interest<input name="interest" placeholder="Administration, teaching, construction, IT…"/></label>
+              <label>Skills (separate with commas)<textarea name="skills" rows={2} placeholder="Computer literacy, customer service, driving…"/></label>
+              <label>Years of work experience<input name="years_experience" type="number" min="0" max="60" step="0.5" defaultValue="0"/></label>
+              <label>Work experience / achievements<textarea name="experience" rows={3}/></label>
+              <label>Upload CV (PDF or Word, maximum 5 MB)<input name="cv_file" type="file" accept=".pdf,.doc,.docx"/></label>
+              <label className="consent-row"><input type="checkbox" name="consent" required/> I give SAFA permission to securely store my profile and contact me about relevant jobs, internships and learnerships. My CV is private and only accessible to authorised SAFA staff.</label>
+              <button className="button button-primary" disabled={formBusy}>Save employment profile →</button>
+            </form>>
           </div> : <div className="application-card sign-in-prompt"><p className="card-tag">MEMBER SERVICES</p><h3>Sign in to apply for membership or create your job-seeker profile.</h3><button className="button button-primary" onClick={()=>openAuth('login')}>Member sign in →</button><button className="text-link" onClick={()=>openAuth('register')}>Create a SAFA account</button></div>}
+
+          <section className="employment-opportunities" id="employment-opportunities">
+            <div className="section-heading"><div><p className="eyebrow blue">SAFA OPPORTUNITY BOARD</p><h2>Find your next<br/><em>opportunity.</em></h2></div><p>Jobs, internships, learnerships and other opportunities shared with SAFA.</p></div>
+            <div className="application-grid">
+              {opportunities.map(job=><article className="application-card opportunity-card" key={job.id}>
+                {job.partner_featured&&<span className="partner-opportunity-label">SAFA PARTNER OPPORTUNITY</span>}
+                <p className="card-tag">{job.opportunity_type} · {job.organisation}</p><h3>{job.title}</h3><p>{job.description}</p>
+                {job.province&&<p className="small-note">Location: {job.province}{job.municipality?', '+job.municipality:''}</p>}
+                {job.closing_date&&<p className="small-note">Closing date: {new Date(job.closing_date+'T00:00:00').toLocaleDateString()}</p>}
+                {job.application_url&&<a className="button button-primary" href={job.application_url} target="_blank" rel="noreferrer">View application details →</a>}
+                {!job.application_url&&job.application_email&&<a className="button button-primary" href={'mailto:'+job.application_email}>Apply by email →</a>}
+              </article>)}
+              {opportunities.length===0&&<p className="small-note">New opportunities will be published here as SAFA verifies and adds them.</p>}
+            </div>
+          </section>
+          <section className="section-wrap safa-applications" id="partnerships">
+            <div className="section-heading"><div><p className="eyebrow blue">WORK WITH SAFA</p><h2>Partner with us.<br/><em>Invest in futures.</em></h2></div><p>Organisations and individuals can support SAFA through partnerships, sponsorships, donations and programme collaboration.</p></div>
+            <div className="application-grid">
+              <form className="application-card" onSubmit={e=>submitPublicForm(e,'safa_partner_requests',v=>({applicant_type:String(v.get('applicant_type')),request_type:String(v.get('request_type')),organisation_name:String(v.get('organisation_name')||''),full_name:String(v.get('full_name')),email:String(v.get('email')),phone:String(v.get('phone')||''),website:String(v.get('website')||''),contribution_description:String(v.get('contribution')||''),message:String(v.get('message'))}))}>
+                <p className="card-tag">PARTNERSHIPS · SPONSORSHIPS · DONATIONS</p><h3>Submit a support request</h3>
+                <label>I am applying as<select name="applicant_type"><option value="organisation">An organisation / company</option><option value="individual">An individual</option></select></label>
+                <label>How would you like to support SAFA?<select name="request_type"><option value="partnership">Partner with SAFA</option><option value="sponsorship">Sponsor a programme or event</option><option value="donation">Make a donation</option><option value="other">Other support</option></select></label>
+                <label>Organisation / company name (if applicable)<input name="organisation_name"/></label>
+                <label>Contact person full name<input name="full_name" required/></label><label>Email<input name="email" type="email" required/></label><label>Phone<input name="phone" type="tel"/></label><label>Website (optional)<input name="website" type="url"/></label>
+                <label>What would you like to contribute?<input name="contribution" placeholder="Funding, equipment, training, services…"/></label><label>Tell us more<textarea name="message" rows={4} required/></label>
+                <button className="button button-primary" disabled={formBusy}>Send request to SAFA →</button>
+              </form>
+            </div>
+          </section>
           <div className="application-grid">
             <form className="application-card" onSubmit={submitEducationLearner}>
               <p className="card-tag">EDUCATION LEAP</p><h3>Register a Grade 9 or 10 learner</h3>
