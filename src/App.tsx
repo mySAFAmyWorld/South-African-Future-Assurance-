@@ -48,6 +48,7 @@ function App() {
   const [leagueStandings, setLeagueStandings] = useState<any[]>([]);
   const [leagueScorers, setLeagueScorers] = useState<any[]>([]);
   const [leagueClubs, setLeagueClubs] = useState<any[]>([]);
+  const [educationSchools, setEducationSchools] = useState<any[]>([]);
 
   async function submitPublicForm(event: FormEvent<HTMLFormElement>, table: string, build: (values: FormData) => Record<string, unknown>) {
     event.preventDefault();
@@ -73,12 +74,47 @@ function App() {
       supabase.from('league_public_standings').select('*'),
       supabase.from('league_public_scorers').select('*'),
       supabase.from('league_public_clubs').select('*').order('club_name'),
-    ]).then(([standings, scorers, clubs]) => {
+      supabase.from('education_public_schools').select('*').order('school_name'),
+    ]).then(([standings, scorers, clubs, schools]) => {
+      setEducationSchools(schools.data ?? []);
       setLeagueClubs(clubs.data ?? []);
       setLeagueStandings((standings.data ?? []).sort((a: any, b: any) => b.points-a.points || b.goal_difference-a.goal_difference || b.goals_for-a.goals_for));
       setLeagueScorers((scorers.data ?? []).sort((a: any, b: any) => b.goals-a.goals || b.assists-a.assists));
     });
   }, []);
+
+  async function submitEducationLearner(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormMessage('');
+    if (!supabase || !user) { setFormMessage('Please sign in or create a SAFA account before registering a learner.'); return; }
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const onBehalf = values.get('on_behalf') === 'on';
+    if (onBehalf && !['admin','super_admin','mentor'].includes(staffRole || '')) {
+      setFormMessage('Only authorised administrators and mentors can register learners on behalf of a school.');
+      return;
+    }
+    setFormBusy(true);
+    try {
+      const { error: saveError } = await supabase.rpc('register_education_learner', {
+        p_learner_name: String(values.get('learner_name')),
+        p_grade: Number(values.get('grade')),
+        p_school_name: String(values.get('school_name')),
+        p_guardian_name: String(values.get('guardian_name') || ''),
+        p_guardian_phone: String(values.get('guardian_phone') || ''),
+        p_subjects: String(values.get('subjects') || '').split(',').map(x=>x.trim()).filter(Boolean),
+        p_message: String(values.get('message') || ''),
+        p_on_behalf: onBehalf,
+      });
+      if (saveError) throw saveError;
+      form.reset();
+      setFormMessage('Learner registered successfully. The school will appear in the public directory once at least two learners have registered.');
+      const { data } = await supabase.from('education_public_schools').select('*').order('school_name');
+      setEducationSchools(data ?? []);
+    } catch (err) {
+      setFormMessage(err instanceof Error ? err.message : 'Learner registration failed. Please try again.');
+    } finally { setFormBusy(false); }
+  }
 
   async function submitClubApplication(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -295,6 +331,8 @@ function App() {
           <div className="section-heading"><div><p className="eyebrow blue">U13 & U15 FOOTBALL</p><h2>Clubs. Teams.<br /><em>Future champions.</em></h2></div><p>Standings update from recorded match results: 3 points for a win, 1 for a draw and 0 for a loss. Teams level on points are ordered by goal difference, then goals scored.</p></div>
           <h3>Participating clubs</h3>
           <div className="application-grid">{leagueClubs.map(club=><article className="application-card" key={club.id}>{club.logo_path&&<img src={club.logo_path} alt={club.club_name+' logo'} style={{maxWidth:96,maxHeight:96,objectFit:'contain'}}/>}<h3>{club.club_name}</h3><p>{club.municipality || ''}{club.province ? ', '+club.province : ''}</p><p>U13 players: {club.u13_players} · U15 players: {club.u15_players}</p></article>)}{leagueClubs.length===0&&<p>Approved participating clubs will appear here.</p>}</div>
+          <h3>Education Leap participating schools</h3>
+          <div className="application-grid">{educationSchools.map(s=><article className="application-card" key={s.id}><h3>{s.school_name}</h3><p>{s.learner_count} learners · Grade 9: {s.grade_9_count} · Grade 10: {s.grade_10_count}</p></article>)}{educationSchools.length===0&&<p>Schools will appear here when at least two learners register from the same school.</p>}</div>
           <h3>League standings</h3>
           {(['U13','U15'] as const).map(div=><div className="application-card" key={div}><h3>{div} table</h3><div className="table-scroll"><table><thead><tr><th>Club</th><th>MP</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr></thead><tbody>{leagueStandings.filter(x=>x.division===div).map(x=><tr key={x.club_id}><td>{x.club_name}</td><td>{x.played}</td><td>{x.won}</td><td>{x.drawn}</td><td>{x.lost}</td><td>{x.goals_for}</td><td>{x.goals_against}</td><td>{x.goal_difference}</td><td><strong>{x.points}</strong></td></tr>)}</tbody></table></div>{leagueStandings.filter(x=>x.division===div).length===0&&<p>Standings will appear after the first match result is recorded.</p>}</div>)}
           <div className="application-grid"><div className="application-card"><h3>Top goal scorers</h3>{leagueScorers.slice(0,10).map(x=><p key={x.player_id}>{x.full_name} · {x.club_name} — <strong>{x.goals} goals</strong></p>)}{leagueScorers.length===0&&<p>Player statistics will appear after match results are entered.</p>}</div><div className="application-card"><h3>Most assists</h3>{[...leagueScorers].sort((a,b)=>b.assists-a.assists||b.goals-a.goals).slice(0,10).map(x=><p key={x.player_id}>{x.full_name} · {x.club_name} — <strong>{x.assists} assists</strong></p>)}{leagueScorers.length===0&&<p>Assist statistics will appear after match results are entered.</p>}</div></div>
@@ -320,13 +358,19 @@ function App() {
             </form>
           </div> : <div className="application-card sign-in-prompt"><p className="card-tag">MEMBER SERVICES</p><h3>Sign in to apply for membership or create your job-seeker profile.</h3><button className="button button-primary" onClick={()=>openAuth('login')}>Member sign in →</button><button className="text-link" onClick={()=>openAuth('register')}>Create a SAFA account</button></div>}
           <div className="application-grid">
-            <form className="application-card" onSubmit={e=>submitPublicForm(e,'education_leap_enquiries',v=>({learner_name:String(v.get('learner_name')),grade:Number(v.get('grade')),school:String(v.get('school')||''),guardian_name:String(v.get('guardian_name')||''),guardian_phone:String(v.get('guardian_phone')||''),subjects_needing_support:String(v.get('subjects')||'').split(',').map(s=>s.trim()).filter(Boolean),message:String(v.get('message')||''),user_id:user?.id||null}))}>
-              <p className="card-tag">EDUCATION LEAP</p><h3>Grade 9 & 10 learner enquiry</h3>
-              <label>Learner full name<input name="learner_name" required minLength={2}/></label>
-              <label>Grade<select name="grade" required defaultValue=""><option value="" disabled>Select grade</option><option value="9">Grade 9</option><option value="10">Grade 10</option></select></label>
-              <label>School<input name="school"/></label><label>Parent / guardian name<input name="guardian_name"/></label><label>Guardian phone<input name="guardian_phone" type="tel"/></label>
-              <label>Subjects needing support (separate with commas)<input name="subjects" placeholder="Mathematics, Science, English"/></label><label>How can we help?<textarea name="message" rows={3}/></label>
-              <button className="button button-primary" disabled={formBusy}>Submit learner enquiry →</button>
+            <form className="application-card" onSubmit={submitEducationLearner}>
+              <p className="card-tag">EDUCATION LEAP</p><h3>Register a Grade 9 or 10 learner</h3>
+              {user ? <>
+                <label>Learner full name<input name="learner_name" required minLength={2}/></label>
+                <label>Grade<select name="grade" required defaultValue=""><option value="" disabled>Select grade</option><option value="9">Grade 9</option><option value="10">Grade 10</option></select></label>
+                <label>School name<input name="school_name" list="education-school-options" required placeholder="Type school name or choose a listed school"/></label>
+                <datalist id="education-school-options">{educationSchools.map(s=><option key={s.id} value={s.school_name}/>)}</datalist>
+                <label>Parent / guardian name<input name="guardian_name"/></label><label>Guardian phone<input name="guardian_phone" type="tel"/></label>
+                <label>Subjects needing support<input name="subjects" placeholder="Mathematics, Science, English"/></label>
+                <label>Additional information<textarea name="message" rows={3}/></label>
+                {['admin','super_admin','mentor'].includes(staffRole || '') && <label className="consent-row"><input type="checkbox" name="on_behalf"/> Register this learner on behalf of a school</label>}
+                <button className="button button-primary" disabled={formBusy}>Register learner →</button>
+              </> : <div className="sign-in-prompt"><p>Please sign in or create a SAFA account to register a learner.</p><button type="button" className="button button-primary" onClick={()=>openAuth('login')}>Sign in →</button><button type="button" className="text-link" onClick={()=>openAuth('register')}>Create account</button></div>}
             </form>
             <form className="application-card" onSubmit={e=>submitPublicForm(e,'mentor_requests',v=>({applicant_name:String(v.get('name')),email:String(v.get('email')||''),phone:String(v.get('phone')||''),interests:String(v.get('interests')||''),support_needed:String(v.get('support')||''),user_id:user?.id||null}))}>
               <p className="card-tag">YOUR MENTOR</p><h3>Request a mentor</h3>
