@@ -432,7 +432,7 @@ function App() {
               <label>Upload CV (PDF or Word, maximum 5 MB)<input name="cv_file" type="file" accept=".pdf,.doc,.docx"/></label>
               <label className="consent-row"><input type="checkbox" name="consent" required/> I give SAFA permission to securely store my profile and contact me about relevant jobs, internships and learnerships. My CV is private and only accessible to authorised SAFA staff.</label>
               <button className="button button-primary" disabled={formBusy}>Save employment profile →</button>
-            </form>>
+            </form>
           </div> : <div className="application-card sign-in-prompt"><p className="card-tag">MEMBER SERVICES</p><h3>Sign in to apply for membership or create your job-seeker profile.</h3><button className="button button-primary" onClick={()=>openAuth('login')}>Member sign in →</button><button className="text-link" onClick={()=>openAuth('register')}>Create a SAFA account</button></div>}
 
           <section className="employment-opportunities" id="employment-opportunities">
