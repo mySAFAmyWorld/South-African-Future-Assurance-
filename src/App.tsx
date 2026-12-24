@@ -68,6 +68,10 @@ function App() {
   const [employmentProvince, setEmploymentProvince] = useState('');
   const [employmentDistrict, setEmploymentDistrict] = useState('');
   const [opportunities, setOpportunities] = useState<any[]>([]);
+  const [candidateSearchTerm, setCandidateSearchTerm] = useState('');
+  const [candidateMatches, setCandidateMatches] = useState<any[]>([]);
+  const [candidateSearchBusy, setCandidateSearchBusy] = useState(false);
+  const [opportunityAdminMessage, setOpportunityAdminMessage] = useState('');
 
   async function submitPublicForm(event: FormEvent<HTMLFormElement>, table: string, build: (values: FormData) => Record<string, unknown>) {
     event.preventDefault();
@@ -214,6 +218,56 @@ function App() {
     } finally { setFormBusy(false); }
   }
 
+
+  async function searchEmploymentCandidates() {
+    if (!supabase || !['admin','super_admin','employment_officer'].includes(staffRole || '')) return;
+    const term = candidateSearchTerm.trim().toLowerCase();
+    if (!term) { setCandidateMatches([]); return; }
+    setCandidateSearchBusy(true);
+    try {
+      const { data, error: searchError } = await supabase.from('jobseeker_profiles')
+        .select('id,full_name,phone,province,district,municipality,town,area,qualifications,highest_qualification,skills,years_experience,field_of_interest')
+        .limit(1000);
+      if (searchError) throw searchError;
+      const ranked = (data || []).map(profile => {
+        const qualifications = (profile.qualifications || []).join(' ').toLowerCase() + ' ' + (profile.highest_qualification || '').toLowerCase();
+        const skills = (profile.skills || []).join(' ').toLowerCase();
+        const exact = (profile.qualifications || []).some((q:string)=>q.toLowerCase()===term) || (profile.highest_qualification || '').toLowerCase()===term;
+        const related = qualifications.includes(term) || skills.includes(term);
+        const score = exact ? 100 : related ? 75 : 0;
+        return {...profile,match_score:score};
+      }).filter(profile=>profile.match_score>0).sort((a,b)=>b.match_score-a.match_score || b.years_experience-a.years_experience);
+      setCandidateMatches(ranked);
+    } catch (err) {
+      setOpportunityAdminMessage(err instanceof Error ? err.message : 'Candidate search failed.');
+    } finally { setCandidateSearchBusy(false); }
+  }
+
+  async function submitOpportunityAdmin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setOpportunityAdminMessage('');
+    if (!supabase || !user || !['admin','super_admin'].includes(staffRole || '')) return;
+    const values = new FormData(event.currentTarget);
+    try {
+      const partner = values.get('partner_featured') === 'on';
+      const { error: saveError } = await supabase.from('safa_opportunities').insert({
+        title:String(values.get('title')), organisation:String(values.get('organisation')),
+        opportunity_type:String(values.get('opportunity_type')), description:String(values.get('description')),
+        requirements:String(values.get('requirements')||'').split(',').map(x=>x.trim()).filter(Boolean),
+        province:String(values.get('province')||''), municipality:String(values.get('municipality')||''),
+        application_url:String(values.get('application_url')||''), application_email:String(values.get('application_email')||''),
+        source_type:partner?'safa_partner':'staff_added', partner_featured:partner,
+        status:values.get('publish')==='on'?'published':'draft', closing_date:String(values.get('closing_date')||'')||null,
+        created_by:user.id
+      });
+      if (saveError) throw saveError;
+      setOpportunityAdminMessage('Opportunity saved. Published listings now appear on the public SAFA opportunity board.');
+      (event.currentTarget as HTMLFormElement).reset();
+    } catch (err) {
+      setOpportunityAdminMessage(err instanceof Error ? err.message : 'Opportunity could not be saved.');
+    }
+  }
+
   const closeMenu = () => setMenuOpen(false);
 
   useEffect(() => {
@@ -357,6 +411,25 @@ function App() {
           {!user ? <section className="admin-pending"><h2>Staff sign-in required</h2><p>This area is restricted to authorised SAFA staff.</p><button className="button button-primary" onClick={()=>openAuth('login')}>Sign in securely</button></section> : roleLoading ? <section className="admin-pending"><p>Checking your staff permissions…</p></section> : !staffRole ? <section className="admin-pending"><h2>Administrator access not yet assigned</h2><p>Your account is signed in, but it does not currently have a staff role. For security, administrator access must be assigned by the database owner after verifying the intended administrator's email.</p><p>Signed in as <strong>{user.email}</strong></p><button className="button button-primary" onClick={()=>setView('home')}>Return to website</button></section> : <>
             <p className="admin-welcome">Signed in with <strong>{staffRole.replace('_',' ')}</strong> permissions.</p>
             <div className="admin-stats">{adminTables.map(([label])=><article key={label}><span>{label}</span><strong>{stats[label] ?? '—'}</strong></article>)}</div>
+            {['admin','super_admin','employment_officer'].includes(staffRole || '') && <section className="admin-list">
+              <div className="admin-list-head"><div><p className="eyebrow blue">QUALIFICATION SEARCH</p><h2>Find suitable job seekers</h2></div></div>
+              <div className="candidate-search"><input value={candidateSearchTerm} onChange={e=>setCandidateSearchTerm(e.target.value)} placeholder="Type a qualification, e.g. N6 Business Management"/><button className="button button-primary" onClick={searchEmploymentCandidates} disabled={candidateSearchBusy}>{candidateSearchBusy?'Searching…':'Search profiles'}</button></div>
+              {candidateMatches.map(person=><article className="message-row" key={person.id}><div><strong>{person.full_name || 'Job seeker'} · {person.match_score}% match</strong><span>{(person.qualifications||[]).join(', ') || person.highest_qualification} · {person.years_experience||0} years experience</span><p>{[person.town,person.municipality,person.district,person.province].filter(Boolean).join(', ')} · {person.phone||'No phone listed'}</p></div></article>)}
+              {candidateSearchTerm.trim()!==''&&candidateMatches.length===0&&!candidateSearchBusy&&<p className="empty-state">No matching profiles loaded. Search by the qualification name or a phrase contained in the profile.</p>}
+            </section>}
+            {['admin','super_admin'].includes(staffRole || '') && <section className="admin-list">
+              <p className="eyebrow blue">EMPLOYER OPPORTUNITIES</p><h2>Publish a job, internship or learnership</h2>
+              {opportunityAdminMessage&&<p className="form-feedback" role="status">{opportunityAdminMessage}</p>}
+              <form className="application-card" onSubmit={submitOpportunityAdmin}>
+                <label>Opportunity title<input name="title" required/></label><label>Company / organisation<input name="organisation" required/></label>
+                <label>Type<select name="opportunity_type"><option value="job">Job</option><option value="internship">Internship</option><option value="learnership">Learnership</option><option value="bursary">Bursary</option><option value="volunteer">Volunteer</option><option value="other">Other</option></select></label>
+                <label>Description and application instructions<textarea name="description" rows={4} required/></label><label>Required qualifications / skills (comma separated)<input name="requirements"/></label>
+                <label>Province<input name="province"/></label><label>Municipality<input name="municipality"/></label><label>Application website URL<input name="application_url" type="url"/></label><label>Application email<input name="application_email" type="email"/></label><label>Closing date<input name="closing_date" type="date"/></label>
+                <label className="consent-row"><input type="checkbox" name="partner_featured"/> Direct SAFA partner opportunity (feature at the top)</label>
+                <label className="consent-row"><input type="checkbox" name="publish" defaultChecked/> Publish this opportunity now</label>
+                <button className="button button-primary">Save opportunity →</button>
+              </form>
+            </section>}
             <section className="admin-list"><div className="admin-list-head"><div><p className="eyebrow blue">INBOX</p><h2>Recent contact enquiries</h2></div><span>{recentMessages.length} shown</span></div>
               {recentMessages.length===0 ? <p className="empty-state">No contact enquiries have been received yet.</p> : recentMessages.map(item=><article className="message-row" key={item.id}><div><strong>{item.full_name}</strong><span>{item.email} · {item.subject || 'General enquiry'}</span><p>{item.message}</p></div><time>{new Date(item.created_at).toLocaleDateString()}</time></article>)}
             </section>
