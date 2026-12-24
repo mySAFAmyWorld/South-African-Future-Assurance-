@@ -99,7 +99,7 @@ function App() {
       supabase.from('league_public_clubs').select('*').order('club_name'),
       supabase.from('education_public_schools').select('*').order('school_name'),
       supabase.from('safa_opportunities').select('*').eq('status','published').order('partner_featured',{ascending:false}).order('created_at',{ascending:false}),
-    ]).then(([standings, scorers, clubs, schools]) => {
+    ]).then(([standings, scorers, clubs, schools, jobs]) => {
       setEducationSchools(schools.data ?? []);
       setOpportunities(jobs.data ?? []);
       setLeagueClubs(clubs.data ?? []);
