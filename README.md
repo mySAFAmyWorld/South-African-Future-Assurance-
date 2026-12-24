@@ -6,7 +6,7 @@ South African Future Assurance public website.
 - React
 - TypeScript
 - Vite
-- Supabase (planned for authentication, database and file storage)
+- Supabase (authentication, database and file storage)
 - Cloudflare Pages (planned for hosting)
 
 ## Local development
@@ -30,4 +30,4 @@ npm run preview
   - We are who we think we are.
 
 ## Project status
-Initial responsive public homepage scaffold. Supabase authentication, database, admin dashboard, forms, storage and production deployment are not yet implemented.
+Public homepage plus email/password registration, sign-in, password-reset flow and a role-gated starter staff dashboard are committed. Supabase profile auto-creation is configured. The first super administrator still needs to register and be assigned the super_admin role. Programme workflows, full CMS, CV uploads and production deployment remain in progress.
