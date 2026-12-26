@@ -269,6 +269,56 @@ function App() {
     }
   }
 
+
+  async function issueTeamLogin(applicationId:string) {
+    if(!supabase)return;
+    try {
+      const {data,error:callError}=await supabase.functions.invoke('admin-create-league-login',{body:{application_id:applicationId}});
+      if(callError)throw callError;
+      if(data?.error)throw new Error(data.error);
+      setTeamCredentials(prev=>[{...data,id:applicationId},...prev]);
+      setClubApplications(prev=>prev.filter(x=>x.id!==applicationId));
+    } catch(err) {setOpportunityAdminMessage(err instanceof Error?err.message:'Could not create team login.');}
+  }
+
+  async function submitClubPlayer(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if(!supabase||!leagueClub)return;
+    const values=new FormData(event.currentTarget);setFormBusy(true);setFormMessage('');
+    try {
+      const {data:player,error:playerError}=await supabase.from('league_players').insert({
+        club_id:leagueClub.id,current_club_id:leagueClub.id,full_name:String(values.get('full_name')),
+        date_of_birth:String(values.get('date_of_birth')),guardian_name:String(values.get('guardian_name')||''),
+        guardian_phone:String(values.get('guardian_phone')||'')
+      }).select('id,full_name,date_of_birth').single();
+      if(playerError)throw playerError;
+      const {error:squadError}=await supabase.from('league_squad_registrations').insert({
+        club_id:leagueClub.id,player_id:player.id,division:String(values.get('division')),season:'2027',status:'pending'
+      });
+      if(squadError)throw squadError;
+      (event.currentTarget as HTMLFormElement).reset();
+      const {data}=await supabase.from('league_players').select('id,full_name,date_of_birth').eq('club_id',leagueClub.id).order('created_at',{ascending:false});
+      setTeamPlayers(data||[]);setFormMessage('Player saved and submitted for league review.');
+    } catch(err) {setFormMessage(err instanceof Error?err.message:'Player could not be saved.');}
+    finally {setFormBusy(false);}
+  }
+
+  async function submitClubCoach(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();if(!supabase||!leagueClub)return;
+    const values=new FormData(event.currentTarget);setFormBusy(true);setFormMessage('');
+    try {
+      const {error:saveError}=await supabase.from('league_coaches').insert({
+        club_id:leagueClub.id,full_name:String(values.get('full_name')),email:String(values.get('email')||''),
+        phone:String(values.get('phone')||''),coaching_role:String(values.get('coaching_role')||'Coach'),
+        divisions:values.getAll('coach_divisions').map(String)
+      });
+      if(saveError)throw saveError;
+      (event.currentTarget as HTMLFormElement).reset();
+      const {data}=await supabase.from('league_coaches').select('*').eq('club_id',leagueClub.id).order('created_at',{ascending:false});
+      setTeamCoaches(data||[]);setFormMessage('Coach saved successfully.');
+    } catch(err) {setFormMessage(err instanceof Error?err.message:'Coach could not be saved.');}
+    finally {setFormBusy(false);}
+  }
+
   const closeMenu = () => setMenuOpen(false);
   const selectSection = (id:string) => { setActiveSection(id); closeMenu(); window.scrollTo({top:0,behavior:'smooth'}); };
 
