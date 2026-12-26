@@ -642,7 +642,9 @@ function App() {
     setStaffRole(null); setView('home'); setNotice('You have signed out.');
   };
 
-  if (sharedPublicationSlug) return <AdminPublishing publicSlug={sharedPublicationSlug} />;\n\n  if (view === 'auth') {
+  if (sharedPublicationSlug) return <AdminPublishing publicSlug={sharedPublicationSlug} />;
+
+  if (view === 'auth') {
     return (
       <div className="account-shell">
         <div className="account-top"><a className="brand" href="#home" onClick={() => setView('home')}><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a><button className="account-back" onClick={() => setView('home')}>Back to website</button></div>
