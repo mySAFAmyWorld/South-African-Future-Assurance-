@@ -475,6 +475,33 @@ function App() {
     );
   }
 
+  if (view === 'club') {
+    return <div className="admin-shell">
+      <header className="admin-header"><div><strong>{leagueClub?.club_name||'SAFA Team Portal'}</strong><span className="admin-user">{user?.email}</span></div><button className="account-back" onClick={signOut}>Sign out</button></header>
+      <main className="admin-main"><p className="eyebrow blue">SAFA DEVELOPMENT LEAGUE · TEAM PORTAL</p><h1>{leagueClub?.club_name||'Team portal'}</h1>
+        <p className="admin-welcome">Add and manage your players and coaches. Player registrations are sent to SAFA for review.</p>
+        <div className="admin-stats"><article><span>Payment reference</span><strong style={{fontSize:18}}>{leagueClub?.payment_reference||'Contact SAFA'}</strong></article><article><span>Divisions</span><strong style={{fontSize:18}}>{(leagueClub?.divisions||[]).join(', ')}</strong></article></div>
+        {formMessage&&<p className="form-feedback" role="status">{formMessage}</p>}
+        <div className="application-grid">
+          <form className="application-card" onSubmit={submitClubPlayer}><p className="card-tag">PLAYER REGISTRATION</p><h3>Add a player</h3>
+            <label>Player full name<input name="full_name" required/></label><label>Date of birth<input name="date_of_birth" type="date" required/></label>
+            <label>Division<select name="division" required defaultValue=""><option value="" disabled>Select division</option>{(leagueClub?.divisions||[]).map((d:string)=><option key={d}>{d}</option>)}</select></label>
+            <label>Parent / guardian name<input name="guardian_name" required/></label><label>Guardian phone<input name="guardian_phone" type="tel" required/></label>
+            <button className="button button-primary" disabled={formBusy}>Save player →</button>
+          </form>
+          <form className="application-card" onSubmit={submitClubCoach}><p className="card-tag">COACH REGISTRATION</p><h3>Add a coach</h3>
+            <label>Coach full name<input name="full_name" required/></label><label>Email<input name="email" type="email"/></label><label>Phone<input name="phone" type="tel"/></label>
+            <label>Role<select name="coaching_role"><option>Head Coach</option><option>Assistant Coach</option><option>Goalkeeper Coach</option><option>Team Manager</option><option>Coach</option></select></label>
+            <fieldset className="coach-division-list"><legend>Divisions</legend>{(leagueClub?.divisions||[]).map((d:string)=><label key={d}><input type="checkbox" name="coach_divisions" value={d}/>{d}</label>)}</fieldset>
+            <button className="button button-primary" disabled={formBusy}>Save coach →</button>
+          </form>
+        </div>
+        <section className="admin-list"><h2>Registered players</h2>{teamPlayers.length?teamPlayers.map(p=><article className="message-row" key={p.id}><div><strong>{p.full_name}</strong><span>{p.date_of_birth}</span></div></article>):<p className="empty-state">Players you add will appear here.</p>}</section>
+        <section className="admin-list"><h2>Registered coaches</h2>{teamCoaches.length?teamCoaches.map(p=><article className="message-row" key={p.id}><div><strong>{p.full_name}</strong><span>{p.coaching_role} · {p.email||p.phone||''}</span></div></article>):<p className="empty-state">Coaches you add will appear here.</p>}</section>
+      </main>
+    </div>;
+  }
+
   if (view === 'dashboard') {
     return (
       <div className="admin-shell">
