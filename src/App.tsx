@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import AdminPublishing, { PublicSectionFeed, PublicDirectors } from './AdminPublishing';
+import StaffRoleManager from './StaffRoleManager';
 
 const navigation = [
   ['Home', 'home'], ['About SAFA', 'about'], ['Membership', 'membership'], ['Our Programmes', 'opportunities'], ['Jobs & Bursaries', 'jobs'],
@@ -719,7 +720,8 @@ function App() {
           {!user ? <section className="admin-pending"><h2>Staff sign-in required</h2><p>This area is restricted to authorised SAFA staff.</p><button className="button button-primary" onClick={()=>openAuth('login')}>Sign in securely</button></section> : roleLoading ? <section className="admin-pending"><p>Checking your staff permissions…</p></section> : leagueClub ? <section className="admin-pending"><h2>Team account detected</h2><p>Open your private team management area.</p><button className="button button-primary" onClick={()=>setView('club')}>Open team portal</button></section> : !staffRole ? <section className="admin-pending"><h2>Administrator access not yet assigned</h2><p>Your account is signed in, but it does not currently have a staff role. For security, administrator access must be assigned by the database owner after verifying the intended administrator's email.</p><p>Signed in as <strong>{user.email}</strong></p><button className="button button-primary" onClick={()=>setView('home')}>Return to website</button></section> : <>
             <p className="admin-welcome">Signed in with <strong>{staffRole.replace('_',' ')}</strong> permissions.</p>
             <div className="admin-stats">{adminTables.map(([label])=><article key={label}><span>{label}</span><strong>{stats[label] ?? '—'}</strong></article>)}</div>
-            {['admin','super_admin'].includes(staffRole || '') && <AdminPublishing />}
+            {staffRole === 'super_admin' && <StaffRoleManager />}
+            {['admin','super_admin'].includes(staffRole || '') && <AdminPublishing />
             {['admin','super_admin','employment_officer'].includes(staffRole || '') && <section className="admin-list">
               <div className="admin-list-head"><div><p className="eyebrow blue">QUALIFICATION SEARCH</p><h2>Find suitable job seekers</h2></div></div>
               <div className="candidate-search"><input value={candidateSearchTerm} onChange={e=>setCandidateSearchTerm(e.target.value)} placeholder="Type a qualification, e.g. N6 Business Management"/><button className="button button-primary" onClick={searchEmploymentCandidates} disabled={candidateSearchBusy}>{candidateSearchBusy?'Searching…':'Search profiles'}</button></div>
