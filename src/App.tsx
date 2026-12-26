@@ -46,7 +46,13 @@ const adminTables = [
 
 function App() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState('home');
+  const [standaloneProgram] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const requested = new URLSearchParams(window.location.search).get('section');
+    return requested === 'education' || requested === 'league' ? requested : null;
+  });
+  const [activeSection, setActiveSection] = useState(standaloneProgram || 'home');
+  const [opportunityFilter, setOpportunityFilter] = useState('all');
   const [teamApplicationResult, setTeamApplicationResult] = useState<{reference:string;name:string}|null>(null);
   const [clubApplications, setClubApplications] = useState<any[]>([]);
   const [teamCredentials, setTeamCredentials] = useState<any[]>([]);
@@ -151,7 +157,6 @@ function App() {
         municipality:String(values.get('municipality')||'').trim(),
         town_or_village:String(values.get('town_or_village')||'').trim()||null,
         area_or_section:String(values.get('area_or_section')||'').trim()||null,
-        membership_type:String(values.get('membership_type')||'annual'),
       });
       if(saveError)throw saveError;
       form.reset();
@@ -740,7 +745,7 @@ function App() {
             </section>
             <section className="admin-list">
               <div className="admin-list-head"><div><p className="eyebrow blue">MEMBERSHIP REVIEW</p><h2>New member registrations</h2></div><span>{pendingMembershipRegistrations.length} pending</span></div>
-              {pendingMembershipRegistrations.length===0?<p className="empty-state">No pending membership registrations.</p>:pendingMembershipRegistrations.map(item=><article className="message-row" key={item.id}><div><strong>{item.full_name}</strong><span>ID number: {item.national_id_number} · Cellphone: {item.cellphone_number}</span><p>{item.province} · {item.district} · {item.municipality}{item.town_or_village?', '+item.town_or_village:''}{item.area_or_section?', '+item.area_or_section:''} · {item.membership_type.replace('_',' ')}</p>{item.email&&<p>{item.email}</p>}<button className="button button-primary" onClick={()=>reviewMembershipRegistration(item.id,'approved')}>Approve member</button> <button className="button button-light" onClick={()=>reviewMembershipRegistration(item.id,'declined')}>Decline</button></div><time>{new Date(item.submitted_at).toLocaleDateString()}</time></article>)}
+              {pendingMembershipRegistrations.length===0?<p className="empty-state">No pending membership registrations.</p>:pendingMembershipRegistrations.map(item=><article className="message-row" key={item.id}><div><strong>{item.full_name}</strong><span>ID number: {item.national_id_number} · Cellphone: {item.cellphone_number}</span><p>{item.province} · {item.district} · {item.municipality}{item.town_or_village?', '+item.town_or_village:''}{item.area_or_section?', '+item.area_or_section:''}</p>{item.email&&<p>{item.email}</p>}<button className="button button-primary" onClick={()=>reviewMembershipRegistration(item.id,'approved')}>Approve member</button> <button className="button button-light" onClick={()=>reviewMembershipRegistration(item.id,'declined')}>Decline</button></div><time>{new Date(item.submitted_at).toLocaleDateString()}</time></article>)}
             </section>
             <section className="admin-list">
               <div className="admin-list-head"><div><p className="eyebrow blue">SPONSORSHIP REVIEW</p><h2>Pending company sponsorships</h2></div><span>{pendingSponsors.length} pending</span></div>
@@ -761,24 +766,26 @@ function App() {
 
   return (
     <>
-      <div className="announcement">SOUTH AFRICAN FUTURE ASSURANCE <span>•</span> MY SAFA MY WORLD</div>
-      <header className="site-header">
-        <a className="brand" href="#home" onClick={e=>{e.preventDefault();selectSection('home');}} aria-label="SAFA home"><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a>
-        <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation" aria-expanded={menuOpen}><span></span><span></span><span></span></button>
-        <nav className={menuOpen ? 'main-nav open' : 'main-nav'}>
-          {navigation.map(([label, id]) => <a key={id} href={`#${id}`} aria-current={activeSection===id?'page':undefined} onClick={e=>{e.preventDefault();selectSection(id);}}>{label}</a>)}
-          <a className="nav-join" href="#membership" onClick={e=>{e.preventDefault();selectSection('membership');}}>Join SAFA <span>↗</span></a>
-        </nav>
-        <div className="header-account">{user ? <button onClick={()=>setView(leagueClub?'club':'dashboard')}>My account ↗</button> : <button onClick={()=>openAuth('login')}>Member login</button>}</div>
-      </header>
-      {notice && <div className="home-notice" role="status">{notice}<button onClick={()=>setNotice('')} aria-label="Dismiss message">×</button></div>}
+      {standaloneProgram ? <div className="standalone-program-bar"><strong>SAFA · {standaloneProgram === 'education' ? 'EDUCATION LEAP' : 'DEVELOPMENT LEAGUE'}</strong><a href="https://mysafamyworld.github.io/South-African-Future-Assurance/">Visit the main SAFA website ↗</a></div> : <>
+        <div className="announcement">SOUTH AFRICAN FUTURE ASSURANCE <span>•</span> MY SAFA MY WORLD</div>
+        <header className="site-header">
+          <a className="brand" href="#home" onClick={e=>{e.preventDefault();selectSection('home');}} aria-label="SAFA home"><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a>
+          <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation" aria-expanded={menuOpen}><span></span><span></span><span></span></button>
+          <nav className={menuOpen ? 'main-nav open' : 'main-nav'}>
+            {navigation.map(([label, id]) => <a key={id} href={`#${id}`} aria-current={activeSection===id?'page':undefined} onClick={e=>{e.preventDefault();selectSection(id);}}>{label}</a>)}
+            <a className="nav-join" href="#membership" onClick={e=>{e.preventDefault();selectSection('membership');}}>Join SAFA <span>↗</span></a>
+          </nav>
+          <div className="header-account">{user ? <button onClick={()=>setView(leagueClub?'club':'dashboard')}>My account ↗</button> : <button onClick={()=>openAuth('login')}>Member login</button>}</div>
+        </header>
+        {notice && <div className="home-notice" role="status">{notice}<button onClick={()=>setNotice('')} aria-label="Dismiss message">×</button></div>}
+      </>}
       <main id="home">
         <section data-section="home" className={activeSection==='home'?'hero active-section':'hero'}><div className="hero-glow"></div><div className="hero-content"><p className="eyebrow"><span></span> A movement for possibility</p><h1>MY SAFA.<br /><em>MY WORLD.</em></h1><p className="hero-lead">We don't predict the future.<br /><strong>We create the future.</strong></p><p className="hero-support">Let's walk tall. We can't be ignored forever.</p><div className="hero-actions"><button className="button button-light" onClick={()=>selectSection('membership')}>Become a member <span>→</span></button><a className="text-link" href="#about">Discover our mission <span>↓</span></a></div></div><div className="hero-side-note">YOUR VOICE · YOUR FUTURE · YOUR POWER</div><div className="hero-bottom"><span>01 / BUILDING TOMORROW</span><span>UNITED IN PURPOSE</span></div></section>
         <section data-section="about" className={activeSection==='about'?'intro section-wrap active-section':'intro section-wrap'} id="about"><div className="section-kicker">WHO WE ARE <span>01</span></div><div className="intro-grid"><h2>We are who<br /><em>we think we are.</em></h2><div className="intro-copy"><p className="large-copy">South African Future Assurance (SAFA) is committed to helping young people and communities turn potential into progress.</p><p>We work to widen access to opportunity through education, mentorship, sport, culture, skills development and community participation. Our vision is a future shaped by people who have the confidence and support to create it.</p><a className="under-link" href="#opportunities">Explore what we do <span>→</span></a></div></div></section>
         <section data-section="about" className={activeSection==='about'?'mission-band active-section':'mission-band'}><div className="mission-inner"><span className="quote-mark">“</span><p>Let's walk tall.<br /><strong>We can't be ignored forever.</strong></p><span className="mission-label">A MESSAGE TO THE NEXT GENERATION</span></div></section>
         <section data-section="opportunities" className={activeSection==='opportunities'?'programmes section-wrap active-section':'programmes section-wrap'} id="opportunities"><div className="section-kicker">OUR WORK <span>02</span></div><div className="section-heading"><div><p className="eyebrow blue">TURNING PURPOSE INTO ACTION</p><h2>Where potential<br /><em>meets opportunity.</em></h2></div><p>Explore the programmes and platforms through which SAFA supports young people and strengthens communities.</p></div><div className="programme-grid">{programmes.map(item=><article className="programme-card" key={item.number}><div className="card-top"><span>{item.number}</span><span className="card-arrow">↗</span></div><p className="card-tag">{item.tag}</p><h3>{item.title}</h3><p className="card-text">{item.text}</p><a href="#membership" aria-label={`Learn about ${item.title}`}>Learn more <span>→</span></a></article>)}</div></section>
         <section data-section="education" className={activeSection==='education'?'education-panel active-section':'education-panel'} id="education">
-          <div className="education-copy"><p className="eyebrow">THE NEXT GENERATION</p><h2>Education is a<br /><em>launchpad.</em></h2><p>Education LEAP supports Grade 9 and Grade 10 learners through subject tutoring, homework support, study material, career guidance and mentorship.</p><p className="education-fees">Grade 9: <strong>R200 per month</strong> · Grade 10: <strong>R300 per month</strong></p><button type="button" className="button button-light" onClick={()=>document.getElementById('education-registration')?.scrollIntoView({behavior:'smooth',block:'start'})}>Register a learner <span>→</span></button></div>
+          <div className="education-copy"><p className="eyebrow">THE NEXT GENERATION</p><h2>Education is a<br /><em>launchpad.</em></h2><p>Education LEAP supports Grade 9 and Grade 10 learners through subject tutoring, homework support, study material, career guidance and mentorship.</p><p className="education-fees">Grade 9: <strong>R200 per month</strong> · Grade 10: <strong>R300 per month</strong></p><button type="button" className="button button-light" onClick={()=>document.getElementById('education-registration')?.scrollIntoView({behavior:'smooth',block:'start'})}>Register a learner <span>→</span></button><button type="button" className="button button-light" onClick={()=>navigator.clipboard?.writeText(window.location.origin+window.location.pathname+'?section=education')}>Copy Education LEAP share link ↗</button></div>
           <div className="education-stats"><div><strong>09</strong><span>GRADE 9</span></div><div><strong>10</strong><span>GRADE 10</span></div><p>Learn with purpose.<br />Choose your path.</p></div>
           <div className="education-registration" id="education-registration">
             <div className="section-heading"><div><p className="eyebrow">EDUCATION LEAP REGISTRATION</p><h2>Start learning.<br/><em>Build your future.</em></h2></div><p>Parents, guardians or learners can submit this form. A SAFA account is not required to apply.</p></div>
@@ -795,6 +802,7 @@ function App() {
               <label>Subjects needing support<input name="subjects" placeholder="Mathematics, Science, English"/></label>
               <label>Additional information<textarea name="message" rows={3}/></label>
               <button className="button button-primary" disabled={formBusy}>Submit learner registration →</button>
+              <a className="text-link" href="https://mysafamyworld.github.io/South-African-Future-Assurance/">After registering, visit the main SAFA website ↗</a>
             </form>
             <div className="education-schools"><h3>Participating schools</h3><div className="application-grid">{educationSchools.map(s=><article className="application-card" key={s.id}><h3>{s.school_name}</h3><p>{s.learner_count} learners · Grade 9: {s.grade_9_count} · Grade 10: {s.grade_10_count}</p></article>)}{educationSchools.length===0&&<p className="small-note">The participating school directory will grow as learners register.</p>}</div></div>
           </div>
@@ -802,6 +810,7 @@ function App() {
         <section data-section="membership mentor culture events" className={['membership','mentor','culture','events'].includes(activeSection)?'simple-sections section-wrap active-section':'simple-sections section-wrap'} id="membership"><div className="section-kicker">GET INVOLVED <span>03</span></div><div className="involvement-grid"><div><p className="eyebrow blue">YOUR PLACE IN SAFA</p><h2>Be part of<br /><em>the future.</em></h2><p>Membership is an opportunity to connect, participate and contribute to a growing community of people who believe in creating positive change.</p><button className="button button-primary" onClick={()=>openAuth('register')}>Join SAFA <span>→</span></button></div><div className="involvement-list"><a id="mentor" href="#contact"><span>01</span><strong>Your Mentor</strong><span>↗</span></a><a id="league" href="#league-table"><span>02</span><strong>U13 & U15 Development League</strong><span>↗</span></a><a id="culture" href="#contact"><span>03</span><strong>Arts, Culture & Events</strong><span>↗</span></a><a id="events" href="#contact"><span>04</span><strong>Events Calendar</strong><span>↗</span></a><a href="#contact"><span>05</span><strong>SAFA Publications</strong><span>↗</span></a><a href="#contact"><span>06</span><strong>Partnerships & Sponsorships</strong><span>↗</span></a></div></div></section>
         <section data-section="league" className={activeSection==='league'?'section-wrap league-public active-section':'section-wrap league-public'} id="league-table">
           <div className="section-kicker">SAFA DEVELOPMENT LEAGUE <span>03</span></div>
+          <button type="button" className="button button-primary" onClick={()=>navigator.clipboard?.writeText(window.location.origin+window.location.pathname+'?section=league')}>Copy Development League share link ↗</button>
           <div className="section-heading"><div><p className="eyebrow blue">U13 & U15 FOOTBALL</p><h2>Clubs. Teams.<br /><em>Future champions.</em></h2></div><p>Standings update from recorded match results: 3 points for a win, 1 for a draw and 0 for a loss. Teams level on points are ordered by goal difference, then goals scored.</p></div>
           <h3>Participating clubs</h3>
           <div className="application-grid">{leagueClubs.map(club=><article className="application-card" key={club.id}>{club.logo_path&&<img src={club.logo_path} alt={club.club_name+' logo'} style={{maxWidth:96,maxHeight:96,objectFit:'contain'}}/>}<h3>{club.club_name}</h3><p>{club.municipality || ''}{club.province ? ', '+club.province : ''}</p><p>U13 players: {club.u13_players} · U15 players: {club.u15_players}</p></article>)}{leagueClubs.length===0&&<p>Approved participating clubs will appear here.</p>}</div>
@@ -820,6 +829,7 @@ function App() {
               <label>Registration number (optional)<input name="registration_number"/></label><label>Province<input name="province" required/></label><label>Municipality / area<input name="municipality" required/></label>
               <label>Home ground<input name="home_ground"/></label><label>Team representative<input name="contact_person" required/></label><label>Team email (login email)<input name="contact_email" type="email" required/></label><label>Contact phone<input name="contact_phone" type="tel" required/></label>
               <button className="button button-primary" disabled={formBusy}>Submit team registration →</button>
+              <a className="text-link" href="https://mysafamyworld.github.io/South-African-Future-Assurance/">After registering, visit the main SAFA website ↗</a>
             </form>
           </div>
         </section>
@@ -844,7 +854,6 @@ function App() {
               <datalist id="membership-municipality-options"><option value="City of Tshwane"/><option value="City of Johannesburg"/><option value="City of Ekurhuleni"/><option value="Mogalakwena"/><option value="Lepelle-Nkumpi"/><option value="Polokwane"/><option value="Greater Letaba"/><option value="Greater Tzaneen"/><option value="Makhado"/><option value="Thulamela"/><option value="Molemole"/><option value="Blouberg"/><option value="Lephalale"/><option value="Modimolle-Mookgophong"/><option value="Thabazimbi"/><option value="Moses Kotane"/><option value="Rustenburg"/><option value="Madibeng"/><option value="Emfuleni"/><option value="Midvaal"/><option value="Lesedi"/><option value="Rand West City"/><option value="Merafong City"/><option value="Mogale City"/><option value="Drakenstein"/><option value="Stellenbosch"/><option value="George"/><option value="Bitou"/><option value="Knysna"/><option value="Nelson Mandela Bay"/><option value="Buffalo City"/><option value="eThekwini"/><option value="Msunduzi"/></datalist>
               <label>Town / village<input name="town_or_village" placeholder="Your town or village"/></label>
               <label>Area / section (optional)<input name="area_or_section" placeholder="Your area, ward or section"/></label>
-              <label>Membership type<select name="membership_type" defaultValue="annual"><option value="annual">Annual membership</option><option value="five_year">Five-year membership</option><option value="lifetime">Lifetime membership</option></select></label>
               <button className="button button-primary" disabled={formBusy}>Register as a SAFA member →</button>
               <p className="small-note">Your ID number and contact details are private and available only to authorised SAFA staff for membership administration. Keep your cellphone number active so SAFA can contact you.</p>
             </form>
@@ -875,17 +884,20 @@ function App() {
           </div> : <div className="application-card sign-in-prompt"><p className="card-tag">MEMBER SERVICES</p><h3>Sign in to apply for membership or create your job-seeker profile.</h3><button className="button button-primary" onClick={()=>openAuth('login')}>Member sign in →</button><button className="text-link" onClick={()=>openAuth('register')}>Create a SAFA account</button></div>}
 
           <section className="employment-opportunities" id="employment-opportunities">
-            <div className="section-heading"><div><p className="eyebrow blue">SAFA OPPORTUNITY BOARD</p><h2>Find your next<br/><em>opportunity.</em></h2></div><p>Jobs, internships, learnerships and other opportunities shared with SAFA.</p></div>
+            <div className="section-heading"><div><p className="eyebrow blue">SAFA OPPORTUNITY BOARD</p><h2>Find your next<br/><em>opportunity.</em></h2></div><p>Jobs, internships, learnerships, bursaries and university application or registration windows. Check each official source before applying.</p></div>
+            <div className="opportunity-filters">{[['all','All opportunities'],['job','Jobs'],['internship','Internships'],['learnership','Learnerships'],['graduate_programme','Graduate programmes'],['bursary','Bursaries'],['university_application','University applications'],['university_registration','University registration']] .map(([value,label])=><button type="button" key={value} className={opportunityFilter===value?'selected':''} onClick={()=>setOpportunityFilter(value)}>{label}</button>)}</div>
             <div className="application-grid">
-              {opportunities.map(job=><article className="application-card opportunity-card" key={job.id}>
+              {opportunities.filter(job=>opportunityFilter==='all'||job.opportunity_type===opportunityFilter).map(job=><article className="application-card opportunity-card" key={job.id}>
                 {job.partner_featured&&<span className="partner-opportunity-label">SAFA PARTNER OPPORTUNITY</span>}
-                <p className="card-tag">{job.opportunity_type} · {job.organisation}</p><h3>{job.title}</h3><p>{job.description}</p>
+                <p className="card-tag">{String(job.opportunity_type).replaceAll('_',' ')} · {job.organisation}</p><h3>{job.title}</h3><p>{job.description}</p>
+                {job.requirements?.length>0&&<ul>{job.requirements.map((item:string,i:number)=><li key={i}>{item}</li>)}</ul>}
+                {job.source_url&&<p className="small-note">Source: <a href={job.source_url} target="_blank" rel="noreferrer">{job.source_name||'Official source'}</a></p>}
                 {job.province&&<p className="small-note">Location: {job.province}{job.municipality?', '+job.municipality:''}</p>}
                 {job.closing_date&&<p className="small-note">Closing date: {new Date(job.closing_date+'T00:00:00').toLocaleDateString()}</p>}
                 {job.application_url&&<a className="button button-primary" href={job.application_url} target="_blank" rel="noreferrer">View application details →</a>}
                 {!job.application_url&&job.application_email&&<a className="button button-primary" href={'mailto:'+job.application_email}>Apply by email →</a>}
               </article>)}
-              {opportunities.length===0&&<p className="small-note">New opportunities will be published here as SAFA verifies and adds them.</p>}
+              {opportunities.filter(job=>opportunityFilter==='all'||job.opportunity_type===opportunityFilter).length===0&&<p className="small-note">No currently published opportunities in this category. Check again soon.</p>}
             </div>
           </section>
 
