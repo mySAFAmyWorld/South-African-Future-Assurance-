@@ -813,7 +813,11 @@ function App() {
                 {job.requirements?.length>0&&<ul>{job.requirements.map((item:string,i:number)=><li key={i}>{item}</li>)}</ul>}
                 {job.province&&<p className="small-note">Location: {job.province}{job.municipality?', '+job.municipality:''}</p>}
                 {job.opening_date&&<p className="small-note">Opens: {new Date(job.opening_date+'T00:00:00').toLocaleDateString()}</p>}{job.closing_date&&<p className="small-note">Closing date: {new Date(job.closing_date+'T00:00:00').toLocaleDateString()}</p>}
-                <a className="button button-primary" href={window.location.pathname+'?opportunity='+encodeURIComponent(job.id)}>View details on MY SAFA MY WORLD →</a>
+                <div className="opportunity-card-actions">
+                  <a className="button button-primary" href={window.location.pathname+'?opportunity='+encodeURIComponent(job.id)}>Read details on MY SAFA MY WORLD</a>
+                  {job.application_url&&<a className="button button-secondary" href={job.application_url} target="_blank" rel="noopener noreferrer">Apply / Open official link ↗</a>}
+                  {!job.application_url&&job.application_email&&<a className="button button-secondary" href={'mailto:'+job.application_email}>Apply by email ↗</a>}
+                </div>
               </article>)}
               {opportunities.filter(job=>opportunityFilter==='all'||job.opportunity_type===opportunityFilter).length===0&&<p className="small-note">No currently published opportunities in this category. Check again soon.</p>}
             </div>
