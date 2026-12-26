@@ -5,7 +5,7 @@ import { isSupabaseConfigured, supabase } from './lib/supabase';
 const navigation = [
   ['Home', 'home'], ['About SAFA', 'about'], ['Membership', 'membership'], ['Our Programmes', 'opportunities'], ['Jobs & Bursaries', 'jobs'],
   ['Education LEAP', 'education'], ['Your Mentor', 'mentor'], ['Development League', 'league'],
-  ['Arts & Culture', 'culture'], ['Events', 'events'], ['Sponsorship & Partners', 'partnerships'],
+  ['Arts & Culture', 'culture'], ['Events', 'events'], ['Sponsorship & Partners', 'partnerships'], ['Contact Us', 'contact'],
 ];
 
 const programmes = [
@@ -982,7 +982,32 @@ function App() {
               </form>
             </div>
           </section>
-        <section data-section="partnerships" className={activeSection==='partnerships'?'contact-band active-section':'contact-band'} id="contact"><div><p className="eyebrow">LET'S BUILD WHAT'S NEXT</p><h2>Your future has<br /><em>a place here.</em></h2></div><a className="button button-light" href="mailto:myafamyworld@gmail.com">Contact SAFA <span>↗</span></a></section>
+        <section data-section="contact" className={activeSection==='contact'?'section-wrap safa-contact-section active-section':'section-wrap safa-contact-section'} id="contact">
+          <div className="section-heading"><div><p className="eyebrow blue">GET IN TOUCH</p><h2>Contact<br/><em>SAFA.</em></h2></div><p>Connect with African Future Assurance for membership, youth programmes, partnerships, volunteering and community support.</p></div>
+          <div className="safa-contact-grid">
+            <article className="safa-contact-card safa-contact-social">
+              <p className="card-tag">CONNECT WITH US</p><h3>Stay connected</h3>
+              <a className="safa-contact-link" href="https://chat.whatsapp.com/Jtgxa7ynTmuLyP4Sf2CKsl" target="_blank" rel="noopener noreferrer"><strong>Join our WhatsApp Community ↗</strong><span>Receive community updates and announcements.</span></a>
+              <a className="safa-contact-link" href="https://wa.me/27608990644" target="_blank" rel="noopener noreferrer"><strong>WhatsApp SAFA: 060 899 0644 ↗</strong><span>Send our team a direct WhatsApp message.</span></a>
+              <a className="safa-contact-link" href="https://www.facebook.com/africanfutureassuranc" target="_blank" rel="noopener noreferrer"><strong>Facebook: African Future Assurance ↗</strong><span>Follow our page for news and activities.</span></a>
+            </article>
+            <article className="safa-contact-card">
+              <p className="card-tag">OUR LOCATIONS</p><h3>Where to find us</h3>
+              <a className="safa-contact-link" href="https://www.google.com/maps/search/?api=1&query=Hammanskraal%2C+Pretoria%2C+Gauteng%2C+South+Africa" target="_blank" rel="noopener noreferrer"><strong>1. Hammanskraal</strong><span>Pretoria, Gauteng, South Africa · Open map ↗</span></a>
+              <a className="safa-contact-link" href="https://www.google.com/maps/search/?api=1&query=Zebediela%2C+Limpopo%2C+South+Africa" target="_blank" rel="noopener noreferrer"><strong>2. Zebediela</strong><span>Limpopo, South Africa · Open map ↗</span></a>
+              <a className="safa-contact-link" href="https://www.google.com/maps/search/?api=1&query=Dennilton%2C+Limpopo%2C+South+Africa" target="_blank" rel="noopener noreferrer"><strong>3. Dennilton</strong><span>Limpopo, South Africa · Open map ↗</span></a>
+              <p className="small-note">These are the locations supplied by SAFA. Contact the team to confirm the exact meeting point before visiting.</p>
+            </article>
+            <article className="safa-contact-card">
+              <p className="card-tag">OFFICER CONTACTS</p><h3>Speak to our team</h3>
+              <a className="safa-contact-link" href="tel:+27608990644"><strong>060 899 0644</strong><span>Call SAFA ↗</span></a>
+              <a className="safa-contact-link" href="tel:+27796852942"><strong>079 685 2942</strong><span>Call officer ↗</span></a>
+              <a className="safa-contact-link" href="tel:+27739515503"><strong>073 951 5503</strong><span>Call officer ↗</span></a>
+              <a className="safa-contact-link" href="mailto:myafamyworld@gmail.com"><strong>myafamyworld@gmail.com</strong><span>Email African Future Assurance ↗</span></a>
+            </article>
+          </div>
+          <div className="contact-band safa-contact-cta"><div><p className="eyebrow">LET'S BUILD WHAT'S NEXT</p><h2>Your future has<br/><em>a place here.</em></h2></div><a className="button button-light" href="https://wa.me/27608990644" target="_blank" rel="noopener noreferrer">Contact SAFA on WhatsApp ↗</a></div>
+        </section>
       </main>
       <footer className="footer"><a className="brand footer-brand" href="#home"><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a><p>We don't predict the future. We create the future.</p><div className="footer-bottom"><span>© {new Date().getFullYear()} South African Future Assurance</span><span>MY SAFA MY WORLD</span><button onClick={()=>setView('dashboard')}>Staff access</button><a href="#home">Back to top ↑</a></div></footer>
     </>
