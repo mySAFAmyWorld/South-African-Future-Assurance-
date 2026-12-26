@@ -3,7 +3,7 @@ import type { User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 
 const navigation = [
-  ['Home', 'home'], ['About SAFA', 'about'], ['Membership', 'membership'], ['Opportunities', 'opportunities'],
+  ['Home', 'home'], ['About SAFA', 'about'], ['Membership', 'membership'], ['Our Programmes', 'opportunities'], ['Jobs & Bursaries', 'jobs'],
   ['Education LEAP', 'education'], ['Your Mentor', 'mentor'], ['Development League', 'league'],
   ['Arts & Culture', 'culture'], ['Events', 'events'], ['Sponsorship & Partners', 'partnerships'],
 ];
@@ -784,6 +784,23 @@ function App() {
         <section data-section="about" className={activeSection==='about'?'intro section-wrap active-section':'intro section-wrap'} id="about"><div className="section-kicker">WHO WE ARE <span>01</span></div><div className="intro-grid"><h2>We are who<br /><em>we think we are.</em></h2><div className="intro-copy"><p className="large-copy">South African Future Assurance (SAFA) is committed to helping young people and communities turn potential into progress.</p><p>We work to widen access to opportunity through education, mentorship, sport, culture, skills development and community participation. Our vision is a future shaped by people who have the confidence and support to create it.</p><a className="under-link" href="#opportunities">Explore what we do <span>→</span></a></div></div></section>
         <section data-section="about" className={activeSection==='about'?'mission-band active-section':'mission-band'}><div className="mission-inner"><span className="quote-mark">“</span><p>Let's walk tall.<br /><strong>We can't be ignored forever.</strong></p><span className="mission-label">A MESSAGE TO THE NEXT GENERATION</span></div></section>
         <section data-section="opportunities" className={activeSection==='opportunities'?'programmes section-wrap active-section':'programmes section-wrap'} id="opportunities"><div className="section-kicker">OUR WORK <span>02</span></div><div className="section-heading"><div><p className="eyebrow blue">TURNING PURPOSE INTO ACTION</p><h2>Where potential<br /><em>meets opportunity.</em></h2></div><p>Explore the programmes and platforms through which SAFA supports young people and strengthens communities.</p></div><div className="programme-grid">{programmes.map(item=><article className="programme-card" key={item.number}><div className="card-top"><span>{item.number}</span><span className="card-arrow">↗</span></div><p className="card-tag">{item.tag}</p><h3>{item.title}</h3><p className="card-text">{item.text}</p><a href="#membership" aria-label={`Learn about ${item.title}`}>Learn more <span>→</span></a></article>)}</div></section>
+          <section data-section="jobs" className={activeSection==='jobs'?'employment-opportunities active-section':'employment-opportunities'} id="jobs">
+            <div className="section-heading"><div><p className="eyebrow blue">SAFA OPPORTUNITY BOARD</p><h2>Find your next<br/><em>opportunity.</em></h2></div><p>Jobs, internships, learnerships, bursaries and university application or registration windows. Check each official source before applying.</p></div>
+            <div className="opportunity-filters">{[['all','All opportunities'],['job','Jobs'],['internship','Internships'],['learnership','Learnerships'],['graduate_programme','Graduate programmes'],['bursary','Bursaries'],['university_application','University applications'],['university_registration','University registration']] .map(([value,label])=><button type="button" key={value} className={opportunityFilter===value?'selected':''} onClick={()=>setOpportunityFilter(value)}>{label}</button>)}</div>
+            <div className="application-grid">
+              {opportunities.filter(job=>opportunityFilter==='all'||job.opportunity_type===opportunityFilter).map(job=><article className="application-card opportunity-card" key={job.id}>
+                {job.partner_featured&&<span className="partner-opportunity-label">SAFA PARTNER OPPORTUNITY</span>}
+                <p className="card-tag">{String(job.opportunity_type).replaceAll('_',' ')} · {job.organisation}</p><h3>{job.title}</h3><p>{job.description}</p>
+                {job.requirements?.length>0&&<ul>{job.requirements.map((item:string,i:number)=><li key={i}>{item}</li>)}</ul>}
+                {job.source_url&&<p className="small-note">Source: <a href={job.source_url} target="_blank" rel="noreferrer">{job.source_name||'Official source'}</a></p>}
+                {job.province&&<p className="small-note">Location: {job.province}{job.municipality?', '+job.municipality:''}</p>}
+                {job.opening_date&&<p className="small-note">Opens: {new Date(job.opening_date+'T00:00:00').toLocaleDateString()}</p>}{job.closing_date&&<p className="small-note">Closing date: {new Date(job.closing_date+'T00:00:00').toLocaleDateString()}</p>}
+                {job.application_url&&<a className="button button-primary" href={job.application_url} target="_blank" rel="noreferrer">View application details →</a>}
+                {!job.application_url&&job.application_email&&<a className="button button-primary" href={'mailto:'+job.application_email}>Apply by email →</a>}
+              </article>)}
+              {opportunities.filter(job=>opportunityFilter==='all'||job.opportunity_type===opportunityFilter).length===0&&<p className="small-note">No currently published opportunities in this category. Check again soon.</p>}
+            </div>
+          </section>
         <section data-section="education" className={activeSection==='education'?'education-panel active-section':'education-panel'} id="education">
           <div className="education-copy"><p className="eyebrow">THE NEXT GENERATION</p><h2>Education is a<br /><em>launchpad.</em></h2><p>Education LEAP supports Grade 9 and Grade 10 learners through subject tutoring, homework support, study material, career guidance and mentorship.</p><p className="education-fees">Grade 9: <strong>R200 per month</strong> · Grade 10: <strong>R300 per month</strong></p><button type="button" className="button button-light" onClick={()=>document.getElementById('education-registration')?.scrollIntoView({behavior:'smooth',block:'start'})}>Register a learner <span>→</span></button><button type="button" className="button button-light" onClick={()=>navigator.clipboard?.writeText(window.location.origin+window.location.pathname+'?section=education')}>Copy Education LEAP share link ↗</button></div>
           <div className="education-stats"><div><strong>09</strong><span>GRADE 9</span></div><div><strong>10</strong><span>GRADE 10</span></div><p>Learn with purpose.<br />Choose your path.</p></div>
@@ -883,23 +900,7 @@ function App() {
             </form>
           </div> : <div className="application-card sign-in-prompt"><p className="card-tag">MEMBER SERVICES</p><h3>Sign in to apply for membership or create your job-seeker profile.</h3><button className="button button-primary" onClick={()=>openAuth('login')}>Member sign in →</button><button className="text-link" onClick={()=>openAuth('register')}>Create a SAFA account</button></div>}
 
-          <section className="employment-opportunities" id="employment-opportunities">
-            <div className="section-heading"><div><p className="eyebrow blue">SAFA OPPORTUNITY BOARD</p><h2>Find your next<br/><em>opportunity.</em></h2></div><p>Jobs, internships, learnerships, bursaries and university application or registration windows. Check each official source before applying.</p></div>
-            <div className="opportunity-filters">{[['all','All opportunities'],['job','Jobs'],['internship','Internships'],['learnership','Learnerships'],['graduate_programme','Graduate programmes'],['bursary','Bursaries'],['university_application','University applications'],['university_registration','University registration']] .map(([value,label])=><button type="button" key={value} className={opportunityFilter===value?'selected':''} onClick={()=>setOpportunityFilter(value)}>{label}</button>)}</div>
-            <div className="application-grid">
-              {opportunities.filter(job=>opportunityFilter==='all'||job.opportunity_type===opportunityFilter).map(job=><article className="application-card opportunity-card" key={job.id}>
-                {job.partner_featured&&<span className="partner-opportunity-label">SAFA PARTNER OPPORTUNITY</span>}
-                <p className="card-tag">{String(job.opportunity_type).replaceAll('_',' ')} · {job.organisation}</p><h3>{job.title}</h3><p>{job.description}</p>
-                {job.requirements?.length>0&&<ul>{job.requirements.map((item:string,i:number)=><li key={i}>{item}</li>)}</ul>}
-                {job.source_url&&<p className="small-note">Source: <a href={job.source_url} target="_blank" rel="noreferrer">{job.source_name||'Official source'}</a></p>}
-                {job.province&&<p className="small-note">Location: {job.province}{job.municipality?', '+job.municipality:''}</p>}
-                {job.opening_date&&<p className="small-note">Opens: {new Date(job.opening_date+'T00:00:00').toLocaleDateString()}</p>}{job.closing_date&&<p className="small-note">Closing date: {new Date(job.closing_date+'T00:00:00').toLocaleDateString()}</p>}
-                {job.application_url&&<a className="button button-primary" href={job.application_url} target="_blank" rel="noreferrer">View application details →</a>}
-                {!job.application_url&&job.application_email&&<a className="button button-primary" href={'mailto:'+job.application_email}>Apply by email →</a>}
-              </article>)}
-              {opportunities.filter(job=>opportunityFilter==='all'||job.opportunity_type===opportunityFilter).length===0&&<p className="small-note">No currently published opportunities in this category. Check again soon.</p>}
-            </div>
-          </section>
+
 
           <div className="application-grid">
             <form className="application-card" onSubmit={e=>submitPublicForm(e,'mentor_requests',v=>({applicant_name:String(v.get('name')),email:String(v.get('email')||''),phone:String(v.get('phone')||''),interests:String(v.get('interests')||''),support_needed:String(v.get('support')||''),user_id:user?.id||null}))}>
