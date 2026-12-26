@@ -3,7 +3,7 @@ import { supabase } from './lib/supabase';
 
 type Post = { id:string; section_key:string; title:string; body:string; image_urls:string[]; status:'draft'|'published'|'archived'; created_at:string };
 type Publication = { id:string; title:string; publication_type:string; summary:string|null; slug:string|null; cover_image_url:string|null; pages:any[]; published:boolean; published_at:string|null; created_at:string };
-type Ad = { id:string; advertiser_name:string; title:string; image_url:string|null; target_url:string|null; placement:string; status:string; starts_at:string|null; ends_at:string|null };
+type Director = { id:string; full_name:string; position:string; biography:string; photo_url:string|null; whatsapp_link:string|null; display_order:number; is_published:boolean; created_at:string };\ntype Ad = { id:string; advertiser_name:string; title:string; image_url:string|null; target_url:string|null; placement:string; status:string; starts_at:string|null; ends_at:string|null };
 
 const sections = [
   ['home','Home'],['about','About SAFA'],['membership','Membership'],['opportunities','Our Programmes'],
@@ -18,7 +18,7 @@ export default function AdminPublishing({ publicSlug }: { publicSlug?: string | 
   const [tab,setTab]=useState<'posts'|'magazine'|'newspaper'|'ads'>('posts');
   const [posts,setPosts]=useState<Post[]>([]);
   const [publications,setPublications]=useState<Publication[]>([]);
-  const [ads,setAds]=useState<Ad[]>([]);
+  const [ads,setAds]=useState<Ad[]>([]);\n  const [directors,setDirectors]=useState<Director[]>([]);\n  const [directorId,setDirectorId]=useState<string|null>(null);\n  const [directorName,setDirectorName]=useState('');\n  const [directorPosition,setDirectorPosition]=useState('');\n  const [directorBio,setDirectorBio]=useState('');\n  const [directorWhatsapp,setDirectorWhatsapp]=useState('');\n  const [directorOrder,setDirectorOrder]=useState('0');\n  const [directorPhoto,setDirectorPhoto]=useState<File|null>(null);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
   const [postId,setPostId]=useState<string|null>(null);
@@ -49,7 +49,7 @@ export default function AdminPublishing({ publicSlug }: { publicSlug?: string | 
     ]);
     if(p.error)setMessage(p.error.message); else setPosts((p.data||[]) as Post[]);
     if(ed.error)setMessage(ed.error.message); else setPublications((ed.data||[]) as Publication[]);
-    if(a.error)setMessage(a.error.message); else setAds((a.data||[]) as Ad[]);
+    if(a.error)setMessage(a.error.message); else setAds((a.data||[]) as Ad[]);\n    if(!arguments.length){}\n    const d=await supabase.from('safa_directors').select('*').order('display_order',{ascending:true});\n    if(d.error)setMessage(d.error.message); else setDirectors((d.data||[]) as Director[]);
   }
   useEffect(()=>{ if(publicSlug){ loadReader(publicSlug); } else { refresh(); } },[publicSlug]);
 
@@ -160,7 +160,7 @@ export default function AdminPublishing({ publicSlug }: { publicSlug?: string | 
       <button className={tab==='posts'?'selected':''} onClick={()=>setTab('posts')}>Website feeds</button>
       <button className={tab==='magazine'?'selected':''} onClick={()=>{setPubType('magazine');setTab('magazine');}}>Magazine studio</button>
       <button className={tab==='newspaper'?'selected':''} onClick={()=>{setPubType('newspaper');setTab('newspaper');}}>Newspaper studio</button>
-      <button className={tab==='ads'?'selected':''} onClick={()=>setTab('ads')}>Advertising</button>
+      <button className={tab==='ads'?'selected':''} onClick={()=>setTab('ads')}>Advertising</button>\n      <button className={tab==='directors'?'selected':''} onClick={()=>setTab('directors')}>Know Your Directors</button>
     </nav>
 
     {tab==='posts'&&<>
@@ -191,7 +191,32 @@ export default function AdminPublishing({ publicSlug }: { publicSlug?: string | 
       {publications.filter(p=>p.publication_type===tab).map(pub=><article className="message-row publishing-row" key={pub.id}><div><strong>{pub.title}</strong><span>{pub.published?'Published':'Draft'} · {(pub.pages||[]).length} pages</span>{pub.published&&pub.slug&&<a href={shareUrl(pub.slug)} target="_blank" rel="noreferrer">Open share link ↗</a>}</div><div className="publishing-actions"><button onClick={()=>editPublication(pub)}>Edit</button><button onClick={()=>setPublicationPublished(pub,!pub.published)}>{pub.published?'Unpublish':'Publish'}</button>{pub.published&&pub.slug&&<button onClick={()=>navigator.clipboard?.writeText(shareUrl(pub.slug!))}>Copy link</button>}<button onClick={()=>deletePublication(pub.id)}>Delete</button></div></article>)}
     </>}
 
-    {tab==='ads'&&<>
+
+    {tab==='directors'&&<>
+      <form className="application-card publishing-form" onSubmit={async e=>{
+        e.preventDefault();if(!supabase)return;setBusy(true);setMessage('');
+        try{
+          const existing=directorId?directors.find(d=>d.id===directorId):null;
+          const photoUrl=directorPhoto?await upload(directorPhoto,'directors'):existing?.photo_url||null;
+          const payload={full_name:directorName.trim(),position:directorPosition.trim(),biography:directorBio.trim(),whatsapp_link:directorWhatsapp.trim()||null,display_order:Number(directorOrder)||0,photo_url:photoUrl,updated_at:new Date().toISOString()};
+          const result=directorId?await supabase.from('safa_directors').update(payload).eq('id',directorId):await supabase.from('safa_directors').insert({...payload,created_by:(await supabase.auth.getUser()).data.user?.id});
+          if(result.error)throw result.error;
+          setDirectorId(null);setDirectorName('');setDirectorPosition('');setDirectorBio('');setDirectorWhatsapp('');setDirectorOrder('0');setDirectorPhoto(null);setMessage('Director profile saved. Publish it to show it on the website.');await refresh();
+        }catch(err){setMessage(err instanceof Error?err.message:'Could not save director profile.');}finally{setBusy(false);}
+      }}>
+        <h3>{directorId?'Edit director profile':'Add a director'}</h3>
+        <label>Full name<input value={directorName} onChange={e=>setDirectorName(e.target.value)} required/></label>
+        <label>Position / title<input value={directorPosition} onChange={e=>setDirectorPosition(e.target.value)} required placeholder="e.g. Chairperson"/></label>
+        <label>Short biography<textarea rows={5} value={directorBio} onChange={e=>setDirectorBio(e.target.value)} required/></label>
+        <label>Professional photo<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setDirectorPhoto(e.target.files?.[0]||null)}/></label>
+        <label>WhatsApp chat link (number will not be displayed)<input type="url" value={directorWhatsapp} onChange={e=>setDirectorWhatsapp(e.target.value)} placeholder="https://wa.me/27…"/></label>
+        <label>Display order<input type="number" value={directorOrder} onChange={e=>setDirectorOrder(e.target.value)}/></label>
+        <div className="publishing-actions"><button className="button button-primary" disabled={busy}>{busy?'Saving…':'Save director'}</button>{directorId&&<button type="button" onClick={()=>{setDirectorId(null);setDirectorName('');setDirectorPosition('');setDirectorBio('');setDirectorWhatsapp('');setDirectorPhoto(null);}}>Cancel</button>}</div>
+      </form>
+      <h3>Manage directors</h3>
+      {directors.length===0?<p className="empty-state">No directors added yet.</p>:directors.map(d=><article className="message-row publishing-row" key={d.id}>{d.photo_url&&<img className="director-admin-photo" src={d.photo_url} alt={d.full_name}/>}<div><strong>{d.full_name}</strong><span>{d.position} · {d.is_published?'Published':'Hidden'} · order {d.display_order}</span><p>{d.biography}</p></div><div className="publishing-actions"><button onClick={()=>{setDirectorId(d.id);setDirectorName(d.full_name);setDirectorPosition(d.position);setDirectorBio(d.biography);setDirectorWhatsapp(d.whatsapp_link||'');setDirectorOrder(String(d.display_order));setDirectorPhoto(null);}}>Edit</button><button onClick={async()=>{const {error}=await supabase!.from('safa_directors').update({is_published:!d.is_published,updated_at:new Date().toISOString()}).eq('id',d.id);setMessage(error?.message||'Director visibility updated.');await refresh();}}>{d.is_published?'Hide':'Publish'}</button><button onClick={async()=>{if(!window.confirm('Delete this director profile?'))return;const {error}=await supabase!.from('safa_directors').delete().eq('id',d.id);setMessage(error?.message||'Director deleted.');await refresh();}}>Delete</button></div></article>)}
+    </>}
+\n    {tab==='ads'&&<>
       <div className="publishing-ad-note"><strong>Advertising control</strong><p>Add sponsor banners and choose whether they appear in magazines, newspapers or both. These are direct sponsor placements; automatic ad-network revenue and rewarded video ads need a separate approved provider integration.</p></div>
       <form className="application-card publishing-form" onSubmit={saveAd}>
         <h3>{editingAd?'Edit advertisement':'Add an advertiser'}</h3>
