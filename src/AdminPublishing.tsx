@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { supabase } from './lib/supabase';
 
 type Post = { id:string; section_key:string; title:string; body:string; image_urls:string[]; status:'draft'|'published'|'archived'; created_at:string };
@@ -55,9 +55,9 @@ export default function AdminPublishing({ publicSlug }: { publicSlug?: string | 
 
   async function loadReader(slug:string){
     if(!supabase)return;
-    const {data,error}=await supabase.from('publications').select('*').eq('slug',slug).eq('published',true).maybeSingle();
+    const [{data,error},{data:activeAds}]=await Promise.all([supabase.from('publications').select('*').eq('slug',slug).eq('published',true).maybeSingle(),supabase.from('safa_advertisements').select('*').eq('status','active')]);
     if(error||!data){setMessage('This publication is not available or has not been published.');return;}
-    setReader(data as Publication);
+    setAds((activeAds||[]) as Ad[]);setReader(data as Publication);
   }
   async function upload(file:File,folder:string){
     if(!supabase)throw new Error('Database is not connected.');
