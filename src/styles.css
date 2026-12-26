@@ -157,3 +157,18 @@
 .safa-opportunity-detail>.button{display:inline-flex;margin:8px 12px 8px 0}
 .safa-source-link,.safa-return-link{display:block;margin:16px 0;color:#1749a5;font-weight:700;text-decoration:underline}
 @media(max-width:600px){.standalone-program-bar{padding:12px 5%;align-items:flex-start;flex-direction:column;gap:8px}.safa-opportunity-top{align-items:flex-start;flex-direction:column;padding:14px 5%}.safa-opportunity-detail{margin:16px 4%;padding:22px 18px;border-radius:10px}.safa-opportunity-description{font-size:14px}}
+
+
+/* SAFA contact details */
+.safa-contact-section{padding-top:76px;padding-bottom:76px}
+.safa-contact-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:34px 0}
+.safa-contact-card{background:#fff;border:1px solid #dce5f2;border-radius:16px;padding:26px;box-shadow:0 12px 34px rgba(7,27,70,.06);min-width:0}
+.safa-contact-card h3{font:800 22px Manrope,sans-serif;color:#071b46;margin:8px 0 20px}
+.safa-contact-link{display:flex;flex-direction:column;gap:5px;padding:15px 0;border-top:1px solid #e8edf5;color:#1749a5;text-decoration:none;overflow-wrap:anywhere}
+.safa-contact-link strong{font-weight:800;font-size:15px}
+.safa-contact-link span{font-size:13px;line-height:1.55;color:#58677e}
+.safa-contact-link:hover strong{text-decoration:underline}
+.safa-contact-card .small-note{margin-top:16px;line-height:1.6}
+.safa-contact-cta{margin-top:34px}
+@media(max-width:900px){.safa-contact-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.safa-contact-section{padding-top:48px;padding-bottom:48px}.safa-contact-grid{grid-template-columns:1fr;gap:14px;margin:24px 0}.safa-contact-card{padding:21px}.safa-contact-cta{align-items:flex-start;gap:18px;flex-direction:column}.safa-contact-cta .button{white-space:normal}}
