@@ -730,7 +730,7 @@ function App() {
             <form className="application-card education-register-form" onSubmit={submitEducationLearner}>
               <label>Learner full name<input name="learner_name" required minLength={2}/></label>
               <label>Grade<select name="grade" required defaultValue=""><option value="" disabled>Choose grade</option><option value="9">Grade 9 · R200/month</option><option value="10">Grade 10 · R300/month</option></select></label>
-              <label>School name<input name="school_name" list="education-school-options" required placeholder="Enter learner's school"/></label>
+              <label>School name<input name="school_name" value={selectedEducationSchool} onChange={e=>setSelectedEducationSchool(e.target.value)} list="education-school-options" required placeholder="Enter learner's school"/></label>
               <datalist id="education-school-options">{educationSchools.map(s=><option key={s.id} value={s.school_name}/>)}</datalist>
               <label>Learner email (optional)<input name="learner_email" type="email"/></label>
               <label>Learner phone (optional)<input name="learner_phone" type="tel"/></label>
