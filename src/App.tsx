@@ -50,7 +50,7 @@ function App() {
   const [leagueClub, setLeagueClub] = useState<any|null>(null);
   const [teamPlayers, setTeamPlayers] = useState<any[]>([]);
   const [teamCoaches, setTeamCoaches] = useState<any[]>([]);
-  const [view, setView] = useState<'home' | 'auth' | 'dashboard'>('home');
+  const [view, setView] = useState<'home' | 'auth' | 'dashboard' | 'club'>('home');
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'reset' | 'newPassword'>('login');
   const [user, setUser] = useState<User | null>(null);
   const [staffRole, setStaffRole] = useState<string | null>(null);
