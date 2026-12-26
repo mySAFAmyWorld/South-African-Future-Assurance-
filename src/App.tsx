@@ -82,6 +82,7 @@ function App() {
   const [candidateSearchBusy, setCandidateSearchBusy] = useState(false);
   const [opportunityAdminMessage, setOpportunityAdminMessage] = useState('');
   const [publicSponsors, setPublicSponsors] = useState<any[]>([]);
+  const [publicOrganisationPartners, setPublicOrganisationPartners] = useState<any[]>([]);
   const [pendingSponsors, setPendingSponsors] = useState<any[]>([]);
   const [pendingOrganisationPartners, setPendingOrganisationPartners] = useState<any[]>([]);
 
@@ -112,10 +113,12 @@ function App() {
       supabase.from('education_public_schools').select('*').order('school_name'),
       supabase.from('safa_opportunities').select('*').eq('status','published').order('partner_featured',{ascending:false}).order('created_at',{ascending:false}),
       supabase.from('safa_sponsor_applications').select('id,organisation_name,sponsor_level,logo_path,annual_value').in('status',['approved','active']).order('annual_value',{ascending:false}),
-    ]).then(([standings, scorers, clubs, schools, jobs, sponsors]) => {
+      supabase.from('safa_organisation_partnerships').select('id,organisation_name,organisation_type,logo_path,province').eq('status','approved').order('organisation_name'),
+    ]).then(([standings, scorers, clubs, schools, jobs, sponsors, organisationPartners]) => {
       setEducationSchools(schools.data ?? []);
       setOpportunities(jobs.data ?? []);
       setPublicSponsors(sponsors.data ?? []);
+      setPublicOrganisationPartners(organisationPartners.data ?? []);
       setLeagueClubs(clubs.data ?? []);
       setLeagueStandings((standings.data ?? []).sort((a: any, b: any) => b.points-a.points || b.goal_difference-a.goal_difference || b.goals_for-a.goals_for));
       setLeagueScorers((scorers.data ?? []).sort((a: any, b: any) => b.goals-a.goals || b.assists-a.assists));
@@ -850,6 +853,7 @@ function App() {
               <article className="sponsor-tier"><span className="card-tag">LIMITED · 4 COMPANIES</span><h3>Primary Sponsor</h3><strong>R30,000 <small>/ year</small></strong><p>Recognised as a Primary Sponsor and included in SAFA's partner recognition channels.</p></article>
             </div>
             {publicSponsors.length>0&&<div className="public-sponsor-wall"><h3>Our recognised sponsors and main partners</h3><div className="sponsor-logo-grid">{publicSponsors.map(s=><article className="sponsor-logo-card" key={s.id}>{s.logo_path&&<img src={supabase?.storage.from('safa-partner-logos').getPublicUrl(s.logo_path).data.publicUrl} alt={s.organisation_name+' logo'}/>}<strong>{s.organisation_name}</strong><span>{s.sponsor_level.replace('_',' ')} partner</span></article>)}</div></div>}
+            {publicOrganisationPartners.length>0&&<div className="public-sponsor-wall"><h3>Organisations in the AFA partnership network</h3><div className="sponsor-logo-grid">{publicOrganisationPartners.map(partner=><article className="sponsor-logo-card" key={partner.id}>{partner.logo_path&&<img src={supabase?.storage.from('safa-partner-logos').getPublicUrl(partner.logo_path).data.publicUrl} alt={partner.organisation_name+' logo'}/>}<strong>{partner.organisation_name}</strong><span>{partner.organisation_type}{partner.province?' · '+partner.province:''}</span></article>)}</div></div>}
             <div className="application-grid partner-forms">
               <form className="application-card" onSubmit={submitSponsorship}>
                 <p className="card-tag">COMPANY SPONSORSHIP / DONATION</p><h3>Apply to sponsor SAFA</h3>
