@@ -281,6 +281,21 @@ function App() {
     } catch(err) {setOpportunityAdminMessage(err instanceof Error?err.message:'Could not create team login.');}
   }
 
+  async function updateClubDetails(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();if(!supabase||!leagueClub)return;
+    const values=new FormData(event.currentTarget);setFormBusy(true);setFormMessage('');
+    try {
+      const {data,error:saveError}=await supabase.from('league_clubs').update({
+        club_name:String(values.get('club_name')),registration_number:String(values.get('registration_number')||''),
+        province:String(values.get('province')||''),municipality:String(values.get('municipality')||''),
+        home_ground:String(values.get('home_ground')||''),contact_person:String(values.get('contact_person')||''),
+        contact_email:String(values.get('contact_email')||''),contact_phone:String(values.get('contact_phone')||'')
+      }).eq('id',leagueClub.id).select('*').single();
+      if(saveError)throw saveError;setLeagueClub(data);setFormMessage('Team details updated successfully.');
+    } catch(err){setFormMessage(err instanceof Error?err.message:'Team details could not be updated.');}
+    finally{setFormBusy(false);}
+  }
+
   async function submitClubPlayer(event:FormEvent<HTMLFormElement>) {
     event.preventDefault(); if(!supabase||!leagueClub)return;
     const values=new FormData(event.currentTarget);setFormBusy(true);setFormMessage('');
@@ -482,6 +497,18 @@ function App() {
         <p className="admin-welcome">Add and manage your players and coaches. Player registrations are sent to SAFA for review.</p>
         <div className="admin-stats"><article><span>Payment reference</span><strong style={{fontSize:18}}>{leagueClub?.payment_reference||'Contact SAFA'}</strong></article><article><span>Divisions</span><strong style={{fontSize:18}}>{(leagueClub?.divisions||[]).join(', ')}</strong></article></div>
         {formMessage&&<p className="form-feedback" role="status">{formMessage}</p>}
+        <form className="application-card team-details-form" onSubmit={updateClubDetails}>
+          <p className="card-tag">TEAM PROFILE</p><h3>Edit team details</h3>
+          <label>Team name<input name="club_name" required defaultValue={leagueClub?.club_name||''}/></label>
+          <label>Registration number<input name="registration_number" defaultValue={leagueClub?.registration_number||''}/></label>
+          <label>Province<input name="province" defaultValue={leagueClub?.province||''}/></label>
+          <label>Municipality<input name="municipality" defaultValue={leagueClub?.municipality||''}/></label>
+          <label>Home ground<input name="home_ground" defaultValue={leagueClub?.home_ground||''}/></label>
+          <label>Representative<input name="contact_person" defaultValue={leagueClub?.contact_person||''}/></label>
+          <label>Team email<input name="contact_email" type="email" defaultValue={leagueClub?.contact_email||''}/></label>
+          <label>Contact phone<input name="contact_phone" defaultValue={leagueClub?.contact_phone||''}/></label>
+          <button className="button button-primary" disabled={formBusy}>Save team changes →</button>
+        </form>
         <div className="application-grid">
           <form className="application-card" onSubmit={submitClubPlayer}><p className="card-tag">PLAYER REGISTRATION</p><h3>Add a player</h3>
             <label>Player full name<input name="full_name" required/></label><label>Date of birth<input name="date_of_birth" type="date" required/></label>
