@@ -721,13 +721,13 @@ function App() {
               {candidateSearchTerm.trim()!==''&&candidateMatches.length===0&&!candidateSearchBusy&&<p className="empty-state">No matching profiles loaded. Search by the qualification name or a phrase contained in the profile.</p>}
             </section>}
             {['admin','super_admin'].includes(staffRole || '') && <section className="admin-list">
-              <p className="eyebrow blue">EMPLOYER OPPORTUNITIES</p><h2>Publish a job, internship or learnership</h2>
+              <p className="eyebrow blue">OPPORTUNITY MANAGEMENT</p><h2>Publish jobs, bursaries and study opportunities</h2>
               {opportunityAdminMessage&&<p className="form-feedback" role="status">{opportunityAdminMessage}</p>}
               <form className="application-card" onSubmit={submitOpportunityAdmin}>
                 <label>Opportunity title<input name="title" required/></label><label>Company / organisation<input name="organisation" required/></label>
-                <label>Type<select name="opportunity_type"><option value="job">Job</option><option value="internship">Internship</option><option value="learnership">Learnership</option><option value="bursary">Bursary</option><option value="volunteer">Volunteer</option><option value="other">Other</option></select></label>
+                <label>Type<select name="opportunity_type"><option value="job">Job</option><option value="internship">Internship</option><option value="learnership">Learnership</option><option value="graduate_programme">Graduate programme</option><option value="bursary">Bursary / scholarship</option><option value="university_application">University / college application</option><option value="university_registration">University registration</option><option value="volunteer">Volunteer</option><option value="other">Other</option></select></label>
                 <label>Description and application instructions<textarea name="description" rows={4} required/></label><label>Required qualifications / skills (comma separated)<input name="requirements"/></label>
-                <label>Province<input name="province"/></label><label>Municipality<input name="municipality"/></label><label>Application website URL<input name="application_url" type="url"/></label><label>Application email<input name="application_email" type="email"/></label><label>Closing date<input name="closing_date" type="date"/></label>
+                <label>Province / coverage<input name="province"/></label><label>Municipality<input name="municipality"/></label><label>Application website URL<input name="application_url" type="url"/></label><label>Application email<input name="application_email" type="email"/></label><label>Official source name<input name="source_name"/></label><label>Official source / advert URL<input name="source_url" type="url"/></label><label>Closing date<input name="closing_date" type="date"/></label>
                 <label className="consent-row"><input type="checkbox" name="partner_featured"/> Direct SAFA partner opportunity (feature at the top)</label>
                 <label className="consent-row"><input type="checkbox" name="publish" defaultChecked/> Publish this opportunity now</label>
                 <button className="button button-primary">Save opportunity →</button>
