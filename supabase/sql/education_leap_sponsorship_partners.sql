@@ -59,14 +59,22 @@ grant update on public.safa_sponsor_applications to authenticated;
 grant insert, select on public.safa_organisation_partnerships to anon, authenticated;
 grant update on public.safa_organisation_partnerships to authenticated;
 
+drop policy if exists safa_sponsors_public_submit on public.safa_sponsor_applications;
 create policy safa_sponsors_public_submit on public.safa_sponsor_applications for insert to anon, authenticated with check (true);
+drop policy if exists safa_sponsors_public_approved_read on public.safa_sponsor_applications;
 create policy safa_sponsors_public_approved_read on public.safa_sponsor_applications for select to anon, authenticated using (status in ('approved','active'));
+drop policy if exists safa_sponsors_staff_read on public.safa_sponsor_applications;
 create policy safa_sponsors_staff_read on public.safa_sponsor_applications for select to authenticated using (exists (select 1 from public.staff_roles r where r.user_id=auth.uid() and r.role in ('super_admin','admin')));
+drop policy if exists safa_sponsors_staff_update on public.safa_sponsor_applications;
 create policy safa_sponsors_staff_update on public.safa_sponsor_applications for update to authenticated using (exists (select 1 from public.staff_roles r where r.user_id=auth.uid() and r.role in ('super_admin','admin'))) with check (exists (select 1 from public.staff_roles r where r.user_id=auth.uid() and r.role in ('super_admin','admin')));
 
+drop policy if exists safa_org_partners_public_submit on public.safa_organisation_partnerships;
 create policy safa_org_partners_public_submit on public.safa_organisation_partnerships for insert to anon, authenticated with check (true);
+drop policy if exists safa_org_partners_public_approved_read on public.safa_organisation_partnerships;
 create policy safa_org_partners_public_approved_read on public.safa_organisation_partnerships for select to anon, authenticated using (status='approved');
+drop policy if exists safa_org_partners_staff_read on public.safa_organisation_partnerships;
 create policy safa_org_partners_staff_read on public.safa_organisation_partnerships for select to authenticated using (exists (select 1 from public.staff_roles r where r.user_id=auth.uid() and r.role in ('super_admin','admin')));
+drop policy if exists safa_org_partners_staff_update on public.safa_organisation_partnerships;
 create policy safa_org_partners_staff_update on public.safa_organisation_partnerships for update to authenticated using (exists (select 1 from public.staff_roles r where r.user_id=auth.uid() and r.role in ('super_admin','admin'))) with check (exists (select 1 from public.staff_roles r where r.user_id=auth.uid() and r.role in ('super_admin','admin')));
 
 create schema if not exists private;
@@ -96,6 +104,7 @@ begin
 end;
 $$;
 revoke all on function private.enforce_safa_sponsor_capacity() from public;
+drop trigger if exists safa_sponsor_capacity_guard on public.safa_sponsor_applications;
 create trigger safa_sponsor_capacity_guard
 before insert or update of sponsor_level, status on public.safa_sponsor_applications
 for each row execute function private.enforce_safa_sponsor_capacity();
@@ -103,5 +112,7 @@ for each row execute function private.enforce_safa_sponsor_capacity();
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
 values ('safa-partner-logos','safa-partner-logos',true,5242880,array['image/png','image/jpeg','image/webp','image/svg+xml'])
 on conflict (id) do update set public=true,file_size_limit=5242880,allowed_mime_types=excluded.allowed_mime_types;
+drop policy if exists safa_partner_logos_public_read on storage.objects;
 create policy safa_partner_logos_public_read on storage.objects for select to anon, authenticated using (bucket_id='safa-partner-logos');
+drop policy if exists safa_partner_logos_public_upload on storage.objects;
 create policy safa_partner_logos_public_upload on storage.objects for insert to anon, authenticated with check (bucket_id='safa-partner-logos');
