@@ -43,6 +43,8 @@ const adminTables = [
 
 function App() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState('home');
+  const [teamApplicationResult, setTeamApplicationResult] = useState<{reference:string;name:string}|null>(null);
   const [view, setView] = useState<'home' | 'auth' | 'dashboard'>('home');
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'reset' | 'newPassword'>('login');
   const [user, setUser] = useState<User | null>(null);
@@ -183,38 +185,32 @@ function App() {
   async function submitClubApplication(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormMessage('');
-    if (!supabase) { setFormMessage('The club application system is unavailable. Please contact SAFA.'); return; }
-    const form = event.currentTarget;
-    const values = new FormData(form);
+    setTeamApplicationResult(null);
+    if (!supabase) { setFormMessage('The team registration system is temporarily unavailable.'); return; }
+    const values = new FormData(event.currentTarget);
+    const divisions = values.getAll('divisions').map(String);
     setFormBusy(true);
     try {
-      const logo = values.get('club_logo') as File;
-      let logoPath = '';
-      if (logo && logo.size > 0) {
-        if (!['image/png','image/jpeg','image/webp','image/svg+xml'].includes(logo.type) || logo.size > 2 * 1024 * 1024) {
-          throw new Error('Please upload a PNG, JPG, WEBP or SVG logo up to 2 MB.');
-        }
-        const path = 'applications/' + crypto.randomUUID() + '-' + logo.name.replace(/[^a-zA-Z0-9._-]/g,'_');
-        const { error: uploadError } = await supabase.storage.from('safa-club-logos').upload(path, logo, { contentType: logo.type, upsert: false });
-        if (uploadError) throw uploadError;
-        logoPath = supabase.storage.from('safa-club-logos').getPublicUrl(path).data.publicUrl;
-      }
-      const { error: insertError } = await supabase.from('club_applications').insert({
-        club_name: String(values.get('club_name')),
-        registration_number: String(values.get('registration_number') || ''),
-        province: String(values.get('province') || ''),
-        municipality: String(values.get('municipality') || ''),
-        home_ground: String(values.get('home_ground') || ''),
-        contact_person: String(values.get('contact_person')),
-        contact_email: String(values.get('contact_email')),
-        contact_phone: String(values.get('contact_phone')),
-        logo_path: logoPath,
+      const { data, error: saveError } = await supabase.rpc('submit_league_team_application', {
+        p_club_name: String(values.get('club_name') || ''),
+        p_section: String(values.get('section') || 'Football'),
+        p_divisions: divisions,
+        p_registration_number: String(values.get('registration_number') || ''),
+        p_province: String(values.get('province') || ''),
+        p_municipality: String(values.get('municipality') || ''),
+        p_home_ground: String(values.get('home_ground') || ''),
+        p_contact_person: String(values.get('contact_person') || ''),
+        p_contact_email: String(values.get('contact_email') || ''),
+        p_contact_phone: String(values.get('contact_phone') || ''),
       });
-      if (insertError) throw insertError;
-      form.reset();
-      setFormMessage('Club application submitted. SAFA will review it and contact the club representative.');
+      if (saveError) throw saveError;
+      const result = Array.isArray(data) ? data[0] : data;
+      if (!result?.payment_reference) throw new Error('Registration saved, but no payment reference was returned. Please contact SAFA.');
+      setTeamApplicationResult({reference:result.payment_reference,name:String(values.get('club_name'))});
+      (event.currentTarget as HTMLFormElement).reset();
+      setFormMessage('Team registration submitted. Keep your payment reference safe. SAFA will review your application and payment.');
     } catch (err) {
-      setFormMessage(err instanceof Error ? err.message : 'The club application could not be submitted.');
+      setFormMessage(err instanceof Error ? err.message : 'Team registration failed. Please try again.');
     } finally { setFormBusy(false); }
   }
 
@@ -269,6 +265,7 @@ function App() {
   }
 
   const closeMenu = () => setMenuOpen(false);
+  const selectSection = (id:string) => { setActiveSection(id); closeMenu(); window.scrollTo({top:0,behavior:'smooth'}); };
 
   useEffect(() => {
     if (!supabase) return;
@@ -443,23 +440,23 @@ function App() {
     <>
       <div className="announcement">SOUTH AFRICAN FUTURE ASSURANCE <span>•</span> MY SAFA MY WORLD</div>
       <header className="site-header">
-        <a className="brand" href="#home" onClick={closeMenu} aria-label="SAFA home"><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a>
+        <a className="brand" href="#home" onClick={e=>{e.preventDefault();selectSection('home');}} aria-label="SAFA home"><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a>
         <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation" aria-expanded={menuOpen}><span></span><span></span><span></span></button>
         <nav className={menuOpen ? 'main-nav open' : 'main-nav'}>
-          {navigation.map(([label, id]) => <a key={id} href={`#${id}`} onClick={closeMenu}>{label}</a>)}
-          <a className="nav-join" href="#membership" onClick={closeMenu}>Join SAFA <span>↗</span></a>
+          {navigation.map(([label, id]) => <a key={id} href={`#${id}`} aria-current={activeSection===id?'page':undefined} onClick={e=>{e.preventDefault();selectSection(id);}}>{label}</a>)}
+          <a className="nav-join" href="#membership" onClick={e=>{e.preventDefault();selectSection('membership');}}>Join SAFA <span>↗</span></a>
         </nav>
         <div className="header-account">{user ? <button onClick={()=>setView('dashboard')}>My account ↗</button> : <button onClick={()=>openAuth('login')}>Member login</button>}</div>
       </header>
       {notice && <div className="home-notice" role="status">{notice}<button onClick={()=>setNotice('')} aria-label="Dismiss message">×</button></div>}
       <main id="home">
-        <section className="hero"><div className="hero-glow"></div><div className="hero-content"><p className="eyebrow"><span></span> A movement for possibility</p><h1>MY SAFA.<br /><em>MY WORLD.</em></h1><p className="hero-lead">We don't predict the future.<br /><strong>We create the future.</strong></p><p className="hero-support">Let's walk tall. We can't be ignored forever.</p><div className="hero-actions"><button className="button button-light" onClick={()=>openAuth('register')}>Become a member <span>→</span></button><a className="text-link" href="#about">Discover our mission <span>↓</span></a></div></div><div className="hero-side-note">YOUR VOICE · YOUR FUTURE · YOUR POWER</div><div className="hero-bottom"><span>01 / BUILDING TOMORROW</span><span>UNITED IN PURPOSE</span></div></section>
-        <section className="intro section-wrap" id="about"><div className="section-kicker">WHO WE ARE <span>01</span></div><div className="intro-grid"><h2>We are who<br /><em>we think we are.</em></h2><div className="intro-copy"><p className="large-copy">South African Future Assurance (SAFA) is committed to helping young people and communities turn potential into progress.</p><p>We work to widen access to opportunity through education, mentorship, sport, culture, skills development and community participation. Our vision is a future shaped by people who have the confidence and support to create it.</p><a className="under-link" href="#opportunities">Explore what we do <span>→</span></a></div></div></section>
-        <section className="mission-band"><div className="mission-inner"><span className="quote-mark">“</span><p>Let's walk tall.<br /><strong>We can't be ignored forever.</strong></p><span className="mission-label">A MESSAGE TO THE NEXT GENERATION</span></div></section>
-        <section className="programmes section-wrap" id="opportunities"><div className="section-kicker">OUR WORK <span>02</span></div><div className="section-heading"><div><p className="eyebrow blue">TURNING PURPOSE INTO ACTION</p><h2>Where potential<br /><em>meets opportunity.</em></h2></div><p>Explore the programmes and platforms through which SAFA supports young people and strengthens communities.</p></div><div className="programme-grid">{programmes.map(item=><article className="programme-card" key={item.number}><div className="card-top"><span>{item.number}</span><span className="card-arrow">↗</span></div><p className="card-tag">{item.tag}</p><h3>{item.title}</h3><p className="card-text">{item.text}</p><a href="#membership" aria-label={`Learn about ${item.title}`}>Learn more <span>→</span></a></article>)}</div></section>
-        <section className="education-panel" id="education"><div className="education-copy"><p className="eyebrow">THE NEXT GENERATION</p><h2>Education is a<br /><em>launchpad.</em></h2><p>Education Leap is designed to support Grade 9 and Grade 10 learners with learning guidance, subject direction and the confidence to plan their futures.</p><a className="button button-light" href="#apply">Apply for Education Leap <span>→</span></a></div><div className="education-stats"><div><strong>09</strong><span>GRADE 9</span></div><div><strong>10</strong><span>GRADE 10</span></div><p>Learn with purpose.<br />Choose your path.</p></div></section>
-        <section className="simple-sections section-wrap" id="membership"><div className="section-kicker">GET INVOLVED <span>03</span></div><div className="involvement-grid"><div><p className="eyebrow blue">YOUR PLACE IN SAFA</p><h2>Be part of<br /><em>the future.</em></h2><p>Membership is an opportunity to connect, participate and contribute to a growing community of people who believe in creating positive change.</p><button className="button button-primary" onClick={()=>openAuth('register')}>Join SAFA <span>→</span></button></div><div className="involvement-list"><a id="mentor" href="#contact"><span>01</span><strong>Your Mentor</strong><span>↗</span></a><a id="league" href="#league-table"><span>02</span><strong>U13 & U15 Development League</strong><span>↗</span></a><a id="culture" href="#contact"><span>03</span><strong>Arts, Culture & Events</strong><span>↗</span></a><a id="events" href="#contact"><span>04</span><strong>Events Calendar</strong><span>↗</span></a><a href="#contact"><span>05</span><strong>SAFA Publications</strong><span>↗</span></a><a href="#contact"><span>06</span><strong>Partnerships & Sponsorships</strong><span>↗</span></a></div></div></section>
-        <section className="section-wrap league-public" id="league-table">
+        <section data-section="home" className={activeSection==='home'?'hero active-section':'hero'}><div className="hero-glow"></div><div className="hero-content"><p className="eyebrow"><span></span> A movement for possibility</p><h1>MY SAFA.<br /><em>MY WORLD.</em></h1><p className="hero-lead">We don't predict the future.<br /><strong>We create the future.</strong></p><p className="hero-support">Let's walk tall. We can't be ignored forever.</p><div className="hero-actions"><button className="button button-light" onClick={()=>openAuth('register')}>Become a member <span>→</span></button><a className="text-link" href="#about">Discover our mission <span>↓</span></a></div></div><div className="hero-side-note">YOUR VOICE · YOUR FUTURE · YOUR POWER</div><div className="hero-bottom"><span>01 / BUILDING TOMORROW</span><span>UNITED IN PURPOSE</span></div></section>
+        <section data-section="about" className={activeSection==='about'?'intro section-wrap active-section':'intro section-wrap'} id="about"><div className="section-kicker">WHO WE ARE <span>01</span></div><div className="intro-grid"><h2>We are who<br /><em>we think we are.</em></h2><div className="intro-copy"><p className="large-copy">South African Future Assurance (SAFA) is committed to helping young people and communities turn potential into progress.</p><p>We work to widen access to opportunity through education, mentorship, sport, culture, skills development and community participation. Our vision is a future shaped by people who have the confidence and support to create it.</p><a className="under-link" href="#opportunities">Explore what we do <span>→</span></a></div></div></section>
+        <section data-section="about" className={activeSection==='about'?'mission-band active-section':'mission-band'}><div className="mission-inner"><span className="quote-mark">“</span><p>Let's walk tall.<br /><strong>We can't be ignored forever.</strong></p><span className="mission-label">A MESSAGE TO THE NEXT GENERATION</span></div></section>
+        <section data-section="opportunities" className={activeSection==='opportunities'?'programmes section-wrap active-section':'programmes section-wrap'} id="opportunities"><div className="section-kicker">OUR WORK <span>02</span></div><div className="section-heading"><div><p className="eyebrow blue">TURNING PURPOSE INTO ACTION</p><h2>Where potential<br /><em>meets opportunity.</em></h2></div><p>Explore the programmes and platforms through which SAFA supports young people and strengthens communities.</p></div><div className="programme-grid">{programmes.map(item=><article className="programme-card" key={item.number}><div className="card-top"><span>{item.number}</span><span className="card-arrow">↗</span></div><p className="card-tag">{item.tag}</p><h3>{item.title}</h3><p className="card-text">{item.text}</p><a href="#membership" aria-label={`Learn about ${item.title}`}>Learn more <span>→</span></a></article>)}</div></section>
+        <section data-section="education" className={activeSection==='education'?'education-panel active-section':'education-panel'} id="education"><div className="education-copy"><p className="eyebrow">THE NEXT GENERATION</p><h2>Education is a<br /><em>launchpad.</em></h2><p>Education Leap is designed to support Grade 9 and Grade 10 learners with learning guidance, subject direction and the confidence to plan their futures.</p><a className="button button-light" href="#apply">Apply for Education Leap <span>→</span></a></div><div className="education-stats"><div><strong>09</strong><span>GRADE 9</span></div><div><strong>10</strong><span>GRADE 10</span></div><p>Learn with purpose.<br />Choose your path.</p></div></section>
+        <section data-section="membership mentor culture events partnerships" className={['membership','mentor','culture','events','partnerships'].includes(activeSection)?'simple-sections section-wrap active-section':'simple-sections section-wrap'} id="membership"><div className="section-kicker">GET INVOLVED <span>03</span></div><div className="involvement-grid"><div><p className="eyebrow blue">YOUR PLACE IN SAFA</p><h2>Be part of<br /><em>the future.</em></h2><p>Membership is an opportunity to connect, participate and contribute to a growing community of people who believe in creating positive change.</p><button className="button button-primary" onClick={()=>openAuth('register')}>Join SAFA <span>→</span></button></div><div className="involvement-list"><a id="mentor" href="#contact"><span>01</span><strong>Your Mentor</strong><span>↗</span></a><a id="league" href="#league-table"><span>02</span><strong>U13 & U15 Development League</strong><span>↗</span></a><a id="culture" href="#contact"><span>03</span><strong>Arts, Culture & Events</strong><span>↗</span></a><a id="events" href="#contact"><span>04</span><strong>Events Calendar</strong><span>↗</span></a><a href="#contact"><span>05</span><strong>SAFA Publications</strong><span>↗</span></a><a href="#contact"><span>06</span><strong>Partnerships & Sponsorships</strong><span>↗</span></a></div></div></section>
+        <section data-section="league" className={activeSection==='league'?'section-wrap league-public active-section':'section-wrap league-public'} id="league-table">
           <div className="section-kicker">SAFA DEVELOPMENT LEAGUE <span>03</span></div>
           <div className="section-heading"><div><p className="eyebrow blue">U13 & U15 FOOTBALL</p><h2>Clubs. Teams.<br /><em>Future champions.</em></h2></div><p>Standings update from recorded match results: 3 points for a win, 1 for a draw and 0 for a loss. Teams level on points are ordered by goal difference, then goals scored.</p></div>
           <h3>Participating clubs</h3>
@@ -467,9 +464,22 @@ function App() {
           <h3>League standings</h3>
           {(['U13','U15'] as const).map(div=><div className="application-card" key={div}><h3>{div} table</h3><div className="table-scroll"><table><thead><tr><th>Club</th><th>MP</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr></thead><tbody>{leagueStandings.filter(x=>x.division===div).map(x=><tr key={x.club_id}><td>{x.club_name}</td><td>{x.played}</td><td>{x.won}</td><td>{x.drawn}</td><td>{x.lost}</td><td>{x.goals_for}</td><td>{x.goals_against}</td><td>{x.goal_difference}</td><td><strong>{x.points}</strong></td></tr>)}</tbody></table></div>{leagueStandings.filter(x=>x.division===div).length===0&&<p>Standings will appear after the first match result is recorded.</p>}</div>)}
           <div className="application-grid"><div className="application-card"><h3>Top goal scorers</h3>{leagueScorers.slice(0,10).map(x=><p key={x.player_id}>{x.full_name} · {x.club_name} — <strong>{x.goals} goals</strong></p>)}{leagueScorers.length===0&&<p>Player statistics will appear after match results are entered.</p>}</div><div className="application-card"><h3>Most assists</h3>{[...leagueScorers].sort((a,b)=>b.assists-a.assists||b.goals-a.goals).slice(0,10).map(x=><p key={x.player_id}>{x.full_name} · {x.club_name} — <strong>{x.assists} assists</strong></p>)}{leagueScorers.length===0&&<p>Assist statistics will appear after match results are entered.</p>}</div></div>
-          <p className="small-note">Clubs apply through the club participation form below. Individual player registration is not available to the public.</p>
+          <p className="small-note">Register your team here. Players and coaches can be added later after SAFA approves the application and issues the team login.</p>
+          <div className="application-card team-registration-card">
+            <p className="card-tag">TEAM REGISTRATION · SAFA DEVELOPMENT LEAGUE</p><h3>Register your team</h3>
+            {formMessage&&<p className="form-feedback" role="status">{formMessage}</p>}
+            {teamApplicationResult&&<div className="team-reference"><strong>{teamApplicationResult.name} registration received</strong><span>Unique payment reference</span><strong className="reference-code">{teamApplicationResult.reference}</strong><p>Use this exact reference when paying into the SAFA account. Keep it safe. Payment is only confirmed after SAFA verifies it.</p></div>}
+            <form className="team-form-grid" onSubmit={submitClubApplication}>
+              <label>Team / club name<input name="club_name" required minLength={2}/></label>
+              <label>Section<select name="section"><option>Football</option><option>Girls Football</option><option>Other Sport</option></select></label>
+              <fieldset><legend>Choose divisions (select all that apply)</legend><label><input type="checkbox" name="divisions" value="U13"/> U13</label><label><input type="checkbox" name="divisions" value="U15"/> U15</label></fieldset>
+              <label>Registration number (optional)<input name="registration_number"/></label><label>Province<input name="province" required/></label><label>Municipality / area<input name="municipality" required/></label>
+              <label>Home ground<input name="home_ground"/></label><label>Team representative<input name="contact_person" required/></label><label>Team email (login email)<input name="contact_email" type="email" required/></label><label>Contact phone<input name="contact_phone" type="tel" required/></label>
+              <button className="button button-primary" disabled={formBusy}>Submit team registration →</button>
+            </form>
+          </div>
         </section>
-        <section className="section-wrap safa-applications" id="apply">
+        <section data-section="membership" className={activeSection==='membership'?'section-wrap safa-applications active-section':'section-wrap safa-applications'} id="apply">
           <h3>Education Leap participating schools</h3>
           <div className="application-grid">{educationSchools.map(s=><article className="application-card" key={s.id}><h3>{s.school_name}</h3><p>{s.learner_count} learners · Grade 9: {s.grade_9_count} · Grade 10: {s.grade_10_count}</p><button type="button" className="text-link" onClick={()=>{setSelectedEducationSchool(s.school_name);document.getElementById("apply")?.scrollIntoView({behavior:"smooth"});}}>Choose this school →</button></article>)}{educationSchools.length===0&&<p>Schools will appear here when at least two learners register from the same school.</p>}</div>
 
@@ -556,13 +566,7 @@ function App() {
               <label>Full name<input name="name" required/></label><label>Email<input name="email" type="email"/></label><label>Phone<input name="phone" type="tel"/></label><label>Interests<input name="interests" placeholder="Career, business, education, sport"/></label><label>What guidance do you need?<textarea name="support" rows={3}/></label>
               <button className="button button-primary" disabled={formBusy}>Request a mentor →</button>
             </form>
-            <form className="application-card" onSubmit={submitClubApplication}>
-              <p className="card-tag">SAFA DEVELOPMENT LEAGUE</p><h3>Club participation application</h3>
-              <p>Only clubs apply here. Once approved, the club receives access to its private portal to register U13 and U15 squads.</p>
-              <label>Club name<input name="club_name" required/></label><label>Club registration number (if applicable)<input name="registration_number"/></label><label>Province<input name="province" required/></label><label>Municipality / area<input name="municipality" required/></label><label>Home ground<input name="home_ground"/></label><label>Club representative<input name="contact_person" required/></label><label>Contact email<input name="contact_email" type="email" required/></label><label>Contact phone<input name="contact_phone" type="tel" required/></label><label>Attach club logo (PNG, JPG, WEBP or SVG; max 2 MB)<input name="club_logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"/></label>
-              <button className="button button-primary" disabled={formBusy}>Submit club application →</button>
-              <p className="small-note">After approval, club login access will be issued securely. Player registrations are handled inside the club portal, not by the public.</p>
-            </form>
+
             <form className="application-card" onSubmit={e=>submitPublicForm(e,'volunteer_applications',v=>({full_name:String(v.get('name')),email:String(v.get('email')||''),phone:String(v.get('phone')||''),area:String(v.get('area')||''),interests:String(v.get('interests')||''),availability:String(v.get('availability')||''),user_id:user?.id||null}))}>
               <p className="card-tag">COMMUNITY & VOLUNTEERING</p><h3>Become a volunteer</h3>
               <label>Full name<input name="name" required/></label><label>Email<input name="email" type="email"/></label><label>Phone<input name="phone" type="tel"/></label><label>Your area / community<input name="area"/></label><label>How would you like to help?<textarea name="interests" rows={3}/></label><label>Availability<input name="availability" placeholder="Weekends, weekdays, school holidays"/></label>
@@ -575,7 +579,7 @@ function App() {
             </form>
           </div>
         </section>
-        <section className="contact-band" id="contact"><div><p className="eyebrow">LET'S BUILD WHAT'S NEXT</p><h2>Your future has<br /><em>a place here.</em></h2></div><a className="button button-light" href="mailto:myafamyworld@gmail.com">Contact SAFA <span>↗</span></a></section>
+        <section data-section="partnerships" className={activeSection==='partnerships'?'contact-band active-section':'contact-band'} id="contact"><div><p className="eyebrow">LET'S BUILD WHAT'S NEXT</p><h2>Your future has<br /><em>a place here.</em></h2></div><a className="button button-light" href="mailto:myafamyworld@gmail.com">Contact SAFA <span>↗</span></a></section>
       </main>
       <footer className="footer"><a className="brand footer-brand" href="#home"><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a><p>We don't predict the future. We create the future.</p><div className="footer-bottom"><span>© {new Date().getFullYear()} South African Future Assurance</span><span>MY SAFA MY WORLD</span><button onClick={()=>setView('dashboard')}>Staff access</button><a href="#home">Back to top ↑</a></div></footer>
     </>
