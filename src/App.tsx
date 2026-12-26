@@ -3,9 +3,9 @@ import type { User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 
 const navigation = [
-  ['About SAFA', 'about'], ['Membership', 'membership'], ['Opportunities', 'opportunities'],
-  ['Education Leap', 'education'], ['Your Mentor', 'mentor'], ['Development League', 'league'],
-  ['Arts & Culture', 'culture'], ['Events', 'events'], ['Partnerships', 'partnerships'],
+  ['Home', 'home'], ['About SAFA', 'about'], ['Membership', 'membership'], ['Opportunities', 'opportunities'],
+  ['Education LEAP', 'education'], ['Your Mentor', 'mentor'], ['Development League', 'league'],
+  ['Arts & Culture', 'culture'], ['Events', 'events'], ['Sponsorship & Partners', 'partnerships'],
 ];
 
 const programmes = [
@@ -35,6 +35,8 @@ const adminTables = [
   ['Job seeker profiles', 'jobseeker_profiles'],
   ['Employment opportunities', 'safa_opportunities'],
   ['Partner / sponsor requests', 'safa_partner_requests'],
+  ['Sponsorship applications', 'safa_sponsor_applications'],
+  ['Organisation partnerships', 'safa_organisation_partnerships'],
   ['Education Leap enquiries', 'education_leap_enquiries'],
   ['Mentor requests', 'mentor_requests'],
   ['League registrations', 'league_registrations'],
@@ -79,6 +81,9 @@ function App() {
   const [candidateMatches, setCandidateMatches] = useState<any[]>([]);
   const [candidateSearchBusy, setCandidateSearchBusy] = useState(false);
   const [opportunityAdminMessage, setOpportunityAdminMessage] = useState('');
+  const [publicSponsors, setPublicSponsors] = useState<any[]>([]);
+  const [pendingSponsors, setPendingSponsors] = useState<any[]>([]);
+  const [pendingOrganisationPartners, setPendingOrganisationPartners] = useState<any[]>([]);
 
   async function submitPublicForm(event: FormEvent<HTMLFormElement>, table: string, build: (values: FormData) => Record<string, unknown>) {
     event.preventDefault();
@@ -106,9 +111,11 @@ function App() {
       supabase.from('league_public_clubs').select('*').order('club_name'),
       supabase.from('education_public_schools').select('*').order('school_name'),
       supabase.from('safa_opportunities').select('*').eq('status','published').order('partner_featured',{ascending:false}).order('created_at',{ascending:false}),
-    ]).then(([standings, scorers, clubs, schools, jobs]) => {
+      supabase.from('safa_sponsor_applications').select('id,organisation_name,sponsor_level,logo_path,annual_value').in('status',['approved','active']).order('annual_value',{ascending:false}),
+    ]).then(([standings, scorers, clubs, schools, jobs, sponsors]) => {
       setEducationSchools(schools.data ?? []);
       setOpportunities(jobs.data ?? []);
+      setPublicSponsors(sponsors.data ?? []);
       setLeagueClubs(clubs.data ?? []);
       setLeagueStandings((standings.data ?? []).sort((a: any, b: any) => b.points-a.points || b.goal_difference-a.goal_difference || b.goals_for-a.goals_for));
       setLeagueScorers((scorers.data ?? []).sort((a: any, b: any) => b.goals-a.goals || b.assists-a.assists));
@@ -118,29 +125,32 @@ function App() {
   async function submitEducationLearner(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormMessage('');
-    if (!supabase || !user) { setFormMessage('Please sign in or create a SAFA account before registering a learner.'); return; }
+    if (!supabase) { setFormMessage('The Education LEAP registration service is temporarily unavailable. Please try again later.'); return; }
     const form = event.currentTarget;
     const values = new FormData(form);
-    const onBehalf = values.get('on_behalf') === 'on';
-    if (onBehalf && !['admin','super_admin','mentor'].includes(staffRole || '')) {
-      setFormMessage('Only authorised administrators and mentors can register learners on behalf of a school.');
-      return;
-    }
+    const grade = Number(values.get('grade'));
+    const fee = grade === 9 ? 200 : grade === 10 ? 300 : 0;
+    if (![9,10].includes(grade)) { setFormMessage('Please select Grade 9 or Grade 10.'); return; }
     setFormBusy(true);
     try {
-      const { error: saveError } = await supabase.rpc('register_education_learner', {
-        p_learner_name: String(values.get('learner_name')),
-        p_grade: Number(values.get('grade')),
-        p_school_name: String(values.get('school_name')),
-        p_guardian_name: String(values.get('guardian_name') || ''),
-        p_guardian_phone: String(values.get('guardian_phone') || ''),
-        p_subjects: String(values.get('subjects') || '').split(',').map(x=>x.trim()).filter(Boolean),
-        p_message: String(values.get('message') || ''),
-        p_on_behalf: onBehalf,
+      const { error: saveError } = await supabase.from('education_leap_enquiries').insert({
+        user_id: user?.id || null,
+        learner_name: String(values.get('learner_name') || '').trim(),
+        learner_email: String(values.get('learner_email') || '').trim() || null,
+        learner_phone: String(values.get('learner_phone') || '').trim() || null,
+        grade,
+        school: String(values.get('school_name') || '').trim(),
+        guardian_name: String(values.get('guardian_name') || '').trim() || null,
+        guardian_phone: String(values.get('guardian_phone') || '').trim() || null,
+        subjects_needing_support: String(values.get('subjects') || '').split(',').map(x=>x.trim()).filter(Boolean),
+        message: String(values.get('message') || '').trim() || null,
+        programme_fee: fee,
+        payment_frequency: 'monthly',
       });
       if (saveError) throw saveError;
       form.reset();
-      setFormMessage('Learner registered successfully. The school will appear in the public directory once at least two learners have registered.');
+      setSelectedEducationSchool('');
+      setFormMessage('Thank you. The learner registration has been received. Grade 9 is R200 per month and Grade 10 is R300 per month. SAFA will contact the parent or guardian with the next steps.');
       const { data } = await supabase.from('education_public_schools').select('*').order('school_name');
       setEducationSchools(data ?? []);
     } catch (err) {
@@ -148,6 +158,104 @@ function App() {
     } finally { setFormBusy(false); }
   }
 
+  async function submitSponsorship(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormMessage('');
+    if (!supabase) { setFormMessage('The sponsorship application service is temporarily unavailable.'); return; }
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const level = String(values.get('sponsor_level') || 'general');
+    const frequency = String(values.get('payment_frequency') || 'yearly');
+    const fixedValues: Record<string,number> = {main:100000,semi_main:60000,primary:30000};
+    const annualValue = fixedValues[level] ?? Number(values.get('annual_value') || values.get('donation_amount') || 0);
+    const paymentAmount = level === 'donation'
+      ? Number(values.get('donation_amount') || 0)
+      : annualValue / (frequency === 'monthly' ? 12 : frequency === 'quarterly' ? 4 : 1);
+    if (['main','semi_main','primary'].includes(level) && !['monthly','quarterly','yearly'].includes(frequency)) {
+      setFormMessage('Choose monthly, quarterly or yearly payment for a sponsorship package.'); return;
+    }
+    setFormBusy(true);
+    try {
+      const logo = values.get('company_logo') as File;
+      let logoPath: string | null = null;
+      if (logo && logo.size > 0) {
+        if (!['image/png','image/jpeg','image/webp','image/svg+xml'].includes(logo.type) || logo.size > 5*1024*1024) throw new Error('Upload a PNG, JPG, WEBP or SVG logo no larger than 5 MB.');
+        const safeName = logo.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+        logoPath = crypto.randomUUID() + '-' + safeName;
+        const {error:uploadError}=await supabase.storage.from('safa-partner-logos').upload(logoPath,logo,{contentType:logo.type,upsert:false});
+        if(uploadError)throw uploadError;
+      }
+      const {error:saveError}=await supabase.from('safa_sponsor_applications').insert({
+        organisation_name:String(values.get('organisation_name')||'').trim(),
+        registration_number:String(values.get('registration_number')||'').trim()||null,
+        contact_person:String(values.get('contact_person')||'').trim(),
+        email:String(values.get('email')||'').trim(),
+        phone:String(values.get('phone')||'').trim(),
+        website:String(values.get('website')||'').trim()||null,
+        sponsor_level:level,
+        annual_value:annualValue,
+        payment_frequency:frequency,
+        payment_amount:paymentAmount,
+        contribution_description:String(values.get('contribution')||'').trim()||null,
+        logo_path:logoPath,
+        ambassador_programme:['main','semi_main','primary'].includes(level),
+      });
+      if(saveError)throw saveError;
+      form.reset();
+      setFormMessage('Sponsorship application received. Your selected place is reserved while SAFA reviews the application. Payment details and confirmation will be provided directly by SAFA.');
+    } catch(err) {
+      setFormMessage(err instanceof Error?err.message:'Sponsorship application could not be submitted.');
+    } finally { setFormBusy(false); }
+  }
+
+  async function submitOrganisationPartner(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormMessage('');
+    if (!supabase) { setFormMessage('The partnership registration service is temporarily unavailable.'); return; }
+    const form=event.currentTarget;
+    const values=new FormData(form);
+    setFormBusy(true);
+    try {
+      const logo=values.get('organisation_logo') as File;
+      let logoPath:string|null=null;
+      if(logo&&logo.size>0){
+        if(!['image/png','image/jpeg','image/webp','image/svg+xml'].includes(logo.type)||logo.size>5*1024*1024)throw new Error('Upload a PNG, JPG, WEBP or SVG logo no larger than 5 MB.');
+        logoPath=crypto.randomUUID()+'-'+logo.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+        const {error:uploadError}=await supabase.storage.from('safa-partner-logos').upload(logoPath,logo,{contentType:logo.type,upsert:false});
+        if(uploadError)throw uploadError;
+      }
+      const {error:saveError}=await supabase.from('safa_organisation_partnerships').insert({
+        organisation_name:String(values.get('organisation_name')||'').trim(),
+        organisation_type:String(values.get('organisation_type')||'').trim(),
+        registration_number:String(values.get('registration_number')||'').trim()||null,
+        website:String(values.get('website')||'').trim()||null,
+        contact_person:String(values.get('contact_person')||'').trim(),
+        email:String(values.get('email')||'').trim(),
+        phone:String(values.get('phone')||'').trim(),
+        province:String(values.get('province')||'').trim()||null,
+        municipality:String(values.get('municipality')||'').trim()||null,
+        mission:String(values.get('mission')||'').trim()||null,
+        collaboration_areas:String(values.get('collaboration_areas')||'').split(',').map(x=>x.trim()).filter(Boolean),
+        support_offered:String(values.get('support_offered')||'').trim()||null,
+        support_sought:String(values.get('support_sought')||'').trim()||null,
+        logo_path:logoPath,
+      });
+      if(saveError)throw saveError;
+      form.reset();
+      setFormMessage('Your organisation partnership application has been received. SAFA will contact you after reviewing the information.');
+    } catch(err) {
+      setFormMessage(err instanceof Error?err.message:'Organisation partnership could not be submitted.');
+    } finally { setFormBusy(false); }
+  }
+
+  async function reviewSafaApplication(table:'safa_sponsor_applications'|'safa_organisation_partnerships', id:string, status:'approved'|'declined') {
+    if(!supabase || !['admin','super_admin'].includes(staffRole||'')) return;
+    const {error:saveError}=await supabase.from(table).update({status,updated_at:new Date().toISOString()}).eq('id',id);
+    if(saveError){setOpportunityAdminMessage(saveError.message);return;}
+    if(table==='safa_sponsor_applications')setPendingSponsors(prev=>prev.filter(x=>x.id!==id));
+    else setPendingOrganisationPartners(prev=>prev.filter(x=>x.id!==id));
+    setOpportunityAdminMessage('Application status updated.');
+  }
 
   async function submitJobseekerProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -407,10 +515,14 @@ function App() {
         .select('id,full_name,email,subject,message,created_at')
         .order('created_at', { ascending: false }).limit(8);
       const {data:pendingClubs}=await supabase.from('club_applications').select('*').eq('status','pending').order('created_at',{ascending:false});
+      const {data:pendingSponsorRows}=await supabase.from('safa_sponsor_applications').select('*').eq('status','pending').order('created_at',{ascending:false});
+      const {data:pendingPartnerRows}=await supabase.from('safa_organisation_partnerships').select('*').in('status',['pending','reviewing']).order('created_at',{ascending:false});
       if (active) {
         setStats(Object.fromEntries(counts));
         setRecentMessages(data ?? []);
         setClubApplications(pendingClubs ?? []);
+        setPendingSponsors(pendingSponsorRows ?? []);
+        setPendingOrganisationPartners(pendingPartnerRows ?? []);
       }
     }
     loadAdminData();
@@ -601,7 +713,28 @@ function App() {
         <section data-section="about" className={activeSection==='about'?'intro section-wrap active-section':'intro section-wrap'} id="about"><div className="section-kicker">WHO WE ARE <span>01</span></div><div className="intro-grid"><h2>We are who<br /><em>we think we are.</em></h2><div className="intro-copy"><p className="large-copy">South African Future Assurance (SAFA) is committed to helping young people and communities turn potential into progress.</p><p>We work to widen access to opportunity through education, mentorship, sport, culture, skills development and community participation. Our vision is a future shaped by people who have the confidence and support to create it.</p><a className="under-link" href="#opportunities">Explore what we do <span>→</span></a></div></div></section>
         <section data-section="about" className={activeSection==='about'?'mission-band active-section':'mission-band'}><div className="mission-inner"><span className="quote-mark">“</span><p>Let's walk tall.<br /><strong>We can't be ignored forever.</strong></p><span className="mission-label">A MESSAGE TO THE NEXT GENERATION</span></div></section>
         <section data-section="opportunities" className={activeSection==='opportunities'?'programmes section-wrap active-section':'programmes section-wrap'} id="opportunities"><div className="section-kicker">OUR WORK <span>02</span></div><div className="section-heading"><div><p className="eyebrow blue">TURNING PURPOSE INTO ACTION</p><h2>Where potential<br /><em>meets opportunity.</em></h2></div><p>Explore the programmes and platforms through which SAFA supports young people and strengthens communities.</p></div><div className="programme-grid">{programmes.map(item=><article className="programme-card" key={item.number}><div className="card-top"><span>{item.number}</span><span className="card-arrow">↗</span></div><p className="card-tag">{item.tag}</p><h3>{item.title}</h3><p className="card-text">{item.text}</p><a href="#membership" aria-label={`Learn about ${item.title}`}>Learn more <span>→</span></a></article>)}</div></section>
-        <section data-section="education" className={activeSection==='education'?'education-panel active-section':'education-panel'} id="education"><div className="education-copy"><p className="eyebrow">THE NEXT GENERATION</p><h2>Education is a<br /><em>launchpad.</em></h2><p>Education Leap is designed to support Grade 9 and Grade 10 learners with learning guidance, subject direction and the confidence to plan their futures.</p><a className="button button-light" href="#apply">Apply for Education Leap <span>→</span></a></div><div className="education-stats"><div><strong>09</strong><span>GRADE 9</span></div><div><strong>10</strong><span>GRADE 10</span></div><p>Learn with purpose.<br />Choose your path.</p></div></section>
+        <section data-section="education" className={activeSection==='education'?'education-panel active-section':'education-panel'} id="education">
+          <div className="education-copy"><p className="eyebrow">THE NEXT GENERATION</p><h2>Education is a<br /><em>launchpad.</em></h2><p>Education LEAP supports Grade 9 and Grade 10 learners through subject tutoring, homework support, study material, career guidance and mentorship.</p><p className="education-fees">Grade 9: <strong>R200 per month</strong> · Grade 10: <strong>R300 per month</strong></p><button type="button" className="button button-light" onClick={()=>document.getElementById('education-registration')?.scrollIntoView({behavior:'smooth',block:'start'})}>Register a learner <span>→</span></button></div>
+          <div className="education-stats"><div><strong>09</strong><span>GRADE 9</span></div><div><strong>10</strong><span>GRADE 10</span></div><p>Learn with purpose.<br />Choose your path.</p></div>
+          <div className="education-registration" id="education-registration">
+            <div className="section-heading"><div><p className="eyebrow">EDUCATION LEAP REGISTRATION</p><h2>Start learning.<br/><em>Build your future.</em></h2></div><p>Parents, guardians or learners can submit this form. A SAFA account is not required to apply.</p></div>
+            {formMessage&&<p className="form-feedback" role="status">{formMessage}</p>}
+            <form className="application-card education-register-form" onSubmit={submitEducationLearner}>
+              <label>Learner full name<input name="learner_name" required minLength={2}/></label>
+              <label>Grade<select name="grade" required defaultValue=""><option value="" disabled>Choose grade</option><option value="9">Grade 9 · R200/month</option><option value="10">Grade 10 · R300/month</option></select></label>
+              <label>School name<input name="school_name" list="education-school-options" required placeholder="Enter learner's school"/></label>
+              <datalist id="education-school-options">{educationSchools.map(s=><option key={s.id} value={s.school_name}/>)}</datalist>
+              <label>Learner email (optional)<input name="learner_email" type="email"/></label>
+              <label>Learner phone (optional)<input name="learner_phone" type="tel"/></label>
+              <label>Parent / guardian name<input name="guardian_name" required/></label>
+              <label>Parent / guardian phone<input name="guardian_phone" type="tel" required/></label>
+              <label>Subjects needing support<input name="subjects" placeholder="Mathematics, Science, English"/></label>
+              <label>Additional information<textarea name="message" rows={3}/></label>
+              <button className="button button-primary" disabled={formBusy}>Submit learner registration →</button>
+            </form>
+            <div className="education-schools"><h3>Participating schools</h3><div className="application-grid">{educationSchools.map(s=><article className="application-card" key={s.id}><h3>{s.school_name}</h3><p>{s.learner_count} learners · Grade 9: {s.grade_9_count} · Grade 10: {s.grade_10_count}</p></article>)}{educationSchools.length===0&&<p className="small-note">The participating school directory will grow as learners register.</p>}</div></div>
+          </div>
+        </section>
         <section data-section="membership mentor culture events partnerships" className={['membership','mentor','culture','events','partnerships'].includes(activeSection)?'simple-sections section-wrap active-section':'simple-sections section-wrap'} id="membership"><div className="section-kicker">GET INVOLVED <span>03</span></div><div className="involvement-grid"><div><p className="eyebrow blue">YOUR PLACE IN SAFA</p><h2>Be part of<br /><em>the future.</em></h2><p>Membership is an opportunity to connect, participate and contribute to a growing community of people who believe in creating positive change.</p><button className="button button-primary" onClick={()=>openAuth('register')}>Join SAFA <span>→</span></button></div><div className="involvement-list"><a id="mentor" href="#contact"><span>01</span><strong>Your Mentor</strong><span>↗</span></a><a id="league" href="#league-table"><span>02</span><strong>U13 & U15 Development League</strong><span>↗</span></a><a id="culture" href="#contact"><span>03</span><strong>Arts, Culture & Events</strong><span>↗</span></a><a id="events" href="#contact"><span>04</span><strong>Events Calendar</strong><span>↗</span></a><a href="#contact"><span>05</span><strong>SAFA Publications</strong><span>↗</span></a><a href="#contact"><span>06</span><strong>Partnerships & Sponsorships</strong><span>↗</span></a></div></div></section>
         <section data-section="league" className={activeSection==='league'?'section-wrap league-public active-section':'section-wrap league-public'} id="league-table">
           <div className="section-kicker">SAFA DEVELOPMENT LEAGUE <span>03</span></div>
@@ -679,35 +812,46 @@ function App() {
               {opportunities.length===0&&<p className="small-note">New opportunities will be published here as SAFA verifies and adds them.</p>}
             </div>
           </section>
-          <section className="section-wrap safa-applications" id="partnerships">
-            <div className="section-heading"><div><p className="eyebrow blue">WORK WITH SAFA</p><h2>Partner with us.<br/><em>Invest in futures.</em></h2></div><p>Organisations and individuals can support SAFA through partnerships, sponsorships, donations and programme collaboration.</p></div>
-            <div className="application-grid">
-              <form className="application-card" onSubmit={e=>submitPublicForm(e,'safa_partner_requests',v=>({applicant_type:String(v.get('applicant_type')),request_type:String(v.get('request_type')),organisation_name:String(v.get('organisation_name')||''),full_name:String(v.get('full_name')),email:String(v.get('email')),phone:String(v.get('phone')||''),website:String(v.get('website')||''),contribution_description:String(v.get('contribution')||''),message:String(v.get('message'))}))}>
-                <p className="card-tag">PARTNERSHIPS · SPONSORSHIPS · DONATIONS</p><h3>Submit a support request</h3>
-                <label>I am applying as<select name="applicant_type"><option value="organisation">An organisation / company</option><option value="individual">An individual</option></select></label>
-                <label>How would you like to support SAFA?<select name="request_type"><option value="partnership">Partner with SAFA</option><option value="sponsorship">Sponsor a programme or event</option><option value="donation">Make a donation</option><option value="other">Other support</option></select></label>
-                <label>Organisation / company name (if applicable)<input name="organisation_name"/></label>
-                <label>Contact person full name<input name="full_name" required/></label><label>Email<input name="email" type="email" required/></label><label>Phone<input name="phone" type="tel"/></label><label>Website (optional)<input name="website" type="url"/></label>
-                <label>What would you like to contribute?<input name="contribution" placeholder="Funding, equipment, training, services…"/></label><label>Tell us more<textarea name="message" rows={4} required/></label>
-                <button className="button button-primary" disabled={formBusy}>Send request to SAFA →</button>
+          <section className="section-wrap safa-applications safa-partnership-hub" id="partnerships">
+            <div className="section-heading"><div><p className="eyebrow blue">WORK WITH SAFA</p><h2>Partner with us.<br/><em>Invest in futures.</em></h2></div><p>Companies can sponsor SAFA programmes and organisations can join our network to collaborate, support one another and grow under the AFA umbrella.</p></div>
+            {formMessage&&<p className="form-feedback" role="status">{formMessage}</p>}
+            <h3 className="partner-subheading">Sponsorship opportunities</h3>
+            <div className="sponsor-tier-grid">
+              <article className="sponsor-tier"><span className="card-tag">EXCLUSIVE · 1 COMPANY</span><h3>Main Sponsor</h3><strong>R100,000 <small>/ year</small></strong><p>Featured as SAFA's Main Partner. Company logo displayed on SAFA flyers, T-shirts and banners. SAFA members can serve as company ambassadors through agreed campaigns.</p></article>
+              <article className="sponsor-tier"><span className="card-tag">LIMITED · 2 COMPANIES</span><h3>Semi-Main Sponsor</h3><strong>R60,000 <small>/ year</small></strong><p>Recognised as a Semi-Main Partner with company branding across agreed SAFA partner communications.</p></article>
+              <article className="sponsor-tier"><span className="card-tag">LIMITED · 4 COMPANIES</span><h3>Primary Sponsor</h3><strong>R30,000 <small>/ year</small></strong><p>Recognised as a Primary Sponsor and included in SAFA's partner recognition channels.</p></article>
+            </div>
+            {publicSponsors.length>0&&<div className="public-sponsor-wall"><h3>Our recognised sponsors and main partners</h3><div className="sponsor-logo-grid">{publicSponsors.map(s=><article className="sponsor-logo-card" key={s.id}>{s.logo_path&&<img src={supabase?.storage.from('safa-partner-logos').getPublicUrl(s.logo_path).data.publicUrl} alt={s.organisation_name+' logo'}/>}<strong>{s.organisation_name}</strong><span>{s.sponsor_level.replace('_',' ')} partner</span></article>)}</div></div>}
+            <div className="application-grid partner-forms">
+              <form className="application-card" onSubmit={submitSponsorship}>
+                <p className="card-tag">COMPANY SPONSORSHIP / DONATION</p><h3>Apply to sponsor SAFA</h3>
+                <label>Sponsorship option<select name="sponsor_level" defaultValue="main"><option value="main">Main Sponsor · R100,000 yearly · 1 place</option><option value="semi_main">Semi-Main Sponsor · R60,000 yearly · 2 places</option><option value="primary">Primary Sponsor · R30,000 yearly · 4 places</option><option value="general">General sponsorship · propose your amount</option><option value="donation">Make a donation</option><option value="other">Other support</option></select></label>
+                <label>Payment frequency<select name="payment_frequency" defaultValue="yearly"><option value="monthly">Monthly instalments</option><option value="quarterly">Quarterly instalments</option><option value="yearly">Yearly payment</option><option value="once_off">Once-off donation / contribution</option></select></label>
+                <label>Proposed annual sponsorship value (general / other)<input name="annual_value" type="number" min="0" step="100" placeholder="Amount in rand"/></label>
+                <label>Donation amount (for donations)<input name="donation_amount" type="number" min="1" step="1" placeholder="Amount in rand"/></label>
+                <label>Company / organisation name<input name="organisation_name" required/></label><label>Company registration number<input name="registration_number"/></label>
+                <label>Contact person<input name="contact_person" required/></label><label>Email<input name="email" type="email" required/></label><label>Phone<input name="phone" type="tel" required/></label><label>Website<input name="website" type="url"/></label>
+                <label>Company logo (PNG, JPG, WEBP or SVG; max 5 MB)<input name="company_logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"/></label>
+                <label>What would you like to support?<textarea name="contribution" rows={3}/></label>
+                <button className="button button-primary" disabled={formBusy}>Submit sponsorship application →</button>
+                <p className="small-note">Tier places are reserved while applications are pending or approved. SAFA confirms payment details directly; submitting this form does not mark payment as received.</p>
+              </form>
+              <form className="application-card" onSubmit={submitOrganisationPartner}>
+                <p className="card-tag">ORGANISATIONAL PARTNERSHIP</p><h3>Register your organisation under the AFA umbrella</h3>
+                <p className="small-note">Join a network of organisations that work together, assist each other and grow through shared programmes, referrals, resources and opportunities.</p>
+                <label>Organisation name<input name="organisation_name" required/></label><label>Organisation type<select name="organisation_type"><option>Non-profit organisation</option><option>Community-based organisation</option><option>Company / business</option><option>School / educational institution</option><option>Co-operative</option><option>Other</option></select></label>
+                <label>Registration number (if applicable)<input name="registration_number"/></label><label>Website<input name="website" type="url"/></label>
+                <label>Contact person<input name="contact_person" required/></label><label>Email<input name="email" type="email" required/></label><label>Phone<input name="phone" type="tel" required/></label>
+                <label>Province<input name="province"/></label><label>Municipality<input name="municipality"/></label>
+                <label>Organisation mission / what you do<textarea name="mission" rows={3}/></label>
+                <label>Areas for collaboration (comma separated)<input name="collaboration_areas" placeholder="Youth development, education, skills, sport, community safety"/></label>
+                <label>What can your organisation offer?<textarea name="support_offered" rows={3}/></label><label>What support or collaboration are you seeking?<textarea name="support_sought" rows={3}/></label>
+                <label>Organisation logo (optional)<input name="organisation_logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"/></label>
+                <button className="button button-primary" disabled={formBusy}>Submit organisation partnership →</button>
               </form>
             </div>
           </section>
           <div className="application-grid">
-            <form className="application-card" onSubmit={submitEducationLearner}>
-              <p className="card-tag">EDUCATION LEAP</p><h3>Register a Grade 9 or 10 learner</h3>
-              {user ? <>
-                <label>Learner full name<input name="learner_name" required minLength={2}/></label>
-                <label>Grade<select name="grade" required defaultValue=""><option value="" disabled>Select grade</option><option value="9">Grade 9</option><option value="10">Grade 10</option></select></label>
-                <label>School name<input name="school_name" value={selectedEducationSchool} onChange={e=>setSelectedEducationSchool(e.target.value)} list="education-school-options" required placeholder="Type school name or choose a listed school"/></label>
-                <datalist id="education-school-options">{educationSchools.map(s=><option key={s.id} value={s.school_name}/>)}</datalist>
-                <label>Parent / guardian name<input name="guardian_name"/></label><label>Guardian phone<input name="guardian_phone" type="tel"/></label>
-                <label>Subjects needing support<input name="subjects" placeholder="Mathematics, Science, English"/></label>
-                <label>Additional information<textarea name="message" rows={3}/></label>
-                {['admin','super_admin','mentor'].includes(staffRole || '') && <label className="consent-row"><input type="checkbox" name="on_behalf"/> Register this learner on behalf of a school</label>}
-                <button className="button button-primary" disabled={formBusy}>Register learner →</button>
-              </> : <div className="sign-in-prompt"><p>Please sign in or create a SAFA account to register a learner.</p><button type="button" className="button button-primary" onClick={()=>openAuth('login')}>Sign in →</button><button type="button" className="text-link" onClick={()=>openAuth('register')}>Create account</button></div>}
-            </form>
             <form className="application-card" onSubmit={e=>submitPublicForm(e,'mentor_requests',v=>({applicant_name:String(v.get('name')),email:String(v.get('email')||''),phone:String(v.get('phone')||''),interests:String(v.get('interests')||''),support_needed:String(v.get('support')||''),user_id:user?.id||null}))}>
               <p className="card-tag">YOUR MENTOR</p><h3>Request a mentor</h3>
               <label>Full name<input name="name" required/></label><label>Email<input name="email" type="email"/></label><label>Phone<input name="phone" type="tel"/></label><label>Interests<input name="interests" placeholder="Career, business, education, sport"/></label><label>What guidance do you need?<textarea name="support" rows={3}/></label>
