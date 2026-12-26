@@ -270,6 +270,13 @@ function App() {
   }
 
 
+  async function markTeamPaymentReceived(applicationId:string) {
+    if(!supabase)return;
+    const {error:saveError}=await supabase.from('club_applications').update({payment_status:'paid'}).eq('id',applicationId);
+    if(saveError){setOpportunityAdminMessage(saveError.message);return;}
+    setClubApplications(prev=>prev.map(x=>x.id===applicationId?{...x,payment_status:'paid'}:x));
+  }
+
   async function issueTeamLogin(applicationId:string) {
     if(!supabase)return;
     try {
