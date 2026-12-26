@@ -49,9 +49,10 @@ function App() {
   const [standaloneProgram] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
     const requested = new URLSearchParams(window.location.search).get('section');
-    return requested === 'education' || requested === 'league' ? requested : null;
+    return ['education','league','jobs'].includes(requested || '') ? requested : null;
   });
-  const [activeSection, setActiveSection] = useState(standaloneProgram || 'home');
+  const [sharedOpportunityId] = useState<string | null>(() => typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('opportunity'));
+  const [activeSection, setActiveSection] = useState(standaloneProgram || (sharedOpportunityId ? 'jobs' : 'home'));
   const [opportunityFilter, setOpportunityFilter] = useState('all');
   const [teamApplicationResult, setTeamApplicationResult] = useState<{reference:string;name:string}|null>(null);
   const [clubApplications, setClubApplications] = useState<any[]>([]);
@@ -766,7 +767,7 @@ function App() {
 
   return (
     <>
-      {standaloneProgram ? <div className="standalone-program-bar"><strong>SAFA · {standaloneProgram === 'education' ? 'EDUCATION LEAP' : 'DEVELOPMENT LEAGUE'}</strong><a href="https://mysafamyworld.github.io/South-African-Future-Assurance/">Visit the main SAFA website ↗</a></div> : <>
+      {standaloneProgram ? <div className="standalone-program-bar"><strong>SAFA · {standaloneProgram === 'education' ? 'EDUCATION LEAP' : standaloneProgram === 'league' ? 'DEVELOPMENT LEAGUE' : 'JOBS, BURSARIES & STUDY OPPORTUNITIES'}</strong><a href="https://mysafamyworld.github.io/South-African-Future-Assurance/">Visit the main SAFA website ↗</a></div> : <>
         <div className="announcement">SOUTH AFRICAN FUTURE ASSURANCE <span>•</span> MY SAFA MY WORLD</div>
         <header className="site-header">
           <a className="brand" href="#home" onClick={e=>{e.preventDefault();selectSection('home');}} aria-label="SAFA home"><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a>
@@ -779,6 +780,23 @@ function App() {
         </header>
         {notice && <div className="home-notice" role="status">{notice}<button onClick={()=>setNotice('')} aria-label="Dismiss message">×</button></div>}
       </>}
+      {sharedOpportunityId&&<div className="safa-opportunity-page">
+        <div className="safa-opportunity-top"><span>MY SAFA MY WORLD · SAFA OPPORTUNITY BOARD</span><a href={window.location.pathname+'?section=jobs'}>Back to all opportunities</a></div>
+        {(()=>{const item=opportunities.find(job=>String(job.id)===sharedOpportunityId);return item?<article className="safa-opportunity-detail">
+          <p className="eyebrow blue">SHARED THROUGH MY SAFA MY WORLD</p><h1>{item.title}</h1><p className="safa-opportunity-provider">{item.organisation} · {String(item.opportunity_type).replaceAll('_',' ')}</p>
+          <p className="safa-opportunity-description">{item.description}</p>
+          {item.requirements?.length>0&&<><h2>Requirements / what to prepare</h2><ul>{item.requirements.map((req:string,i:number)=><li key={i}>{req}</li>)}</ul></>}
+          {item.province&&<p><strong>Location:</strong> {item.province}{item.municipality?', '+item.municipality:''}</p>}
+          {item.opening_date&&<p><strong>Opening date:</strong> {new Date(item.opening_date+'T00:00:00').toLocaleDateString()}</p>}
+          {item.closing_date&&<p><strong>Closing date:</strong> {new Date(item.closing_date+'T00:00:00').toLocaleDateString()}</p>}
+          {item.source_name&&<p><strong>Information source:</strong> {item.source_name}</p>}
+          <div className="safa-opportunity-notice">You are viewing this opportunity through <strong>MY SAFA MY WORLD</strong>, a South African Future Assurance (SAFA) opportunity-sharing service. SAFA is not the employer, bursary funder or university. Always confirm details and submit applications through the official provider.</div>
+          {item.application_url&&<a className="button button-primary" href={item.application_url} target="_blank" rel="noopener noreferrer">Continue to the official provider ↗</a>}
+          {item.source_url&&<a className="safa-source-link" href={item.source_url} target="_blank" rel="noopener noreferrer">Read the original advert / official information ↗</a>}
+          <p className="small-note">Never pay an individual to secure a job, bursary or university place. Check the official provider's website and contact details.</p>
+          <a className="safa-return-link" href={window.location.pathname+'?section=jobs'}>Explore more opportunities on SAFA →</a>
+        </article>:<div className="safa-opportunity-detail"><p>Loading opportunity details…</p><a href={window.location.pathname+'?section=jobs'}>Return to the SAFA opportunity board</a></div> }
+      </div>}
       <main id="home">
         <section data-section="home" className={activeSection==='home'?'hero active-section':'hero'}><div className="hero-glow"></div><div className="hero-content"><p className="eyebrow"><span></span> A movement for possibility</p><h1>MY SAFA.<br /><em>MY WORLD.</em></h1><p className="hero-lead">We don't predict the future.<br /><strong>We create the future.</strong></p><p className="hero-support">Let's walk tall. We can't be ignored forever.</p><div className="hero-actions"><button className="button button-light" onClick={()=>selectSection('membership')}>Become a member <span>→</span></button><a className="text-link" href="#about">Discover our mission <span>↓</span></a></div></div><div className="hero-side-note">YOUR VOICE · YOUR FUTURE · YOUR POWER</div><div className="hero-bottom"><span>01 / BUILDING TOMORROW</span><span>UNITED IN PURPOSE</span></div></section>
         <section data-section="about" className={activeSection==='about'?'intro section-wrap active-section':'intro section-wrap'} id="about"><div className="section-kicker">WHO WE ARE <span>01</span></div><div className="intro-grid"><h2>We are who<br /><em>we think we are.</em></h2><div className="intro-copy"><p className="large-copy">South African Future Assurance (SAFA) is committed to helping young people and communities turn potential into progress.</p><p>We work to widen access to opportunity through education, mentorship, sport, culture, skills development and community participation. Our vision is a future shaped by people who have the confidence and support to create it.</p><a className="under-link" href="#opportunities">Explore what we do <span>→</span></a></div></div></section>
@@ -792,11 +810,9 @@ function App() {
                 {job.partner_featured&&<span className="partner-opportunity-label">SAFA PARTNER OPPORTUNITY</span>}
                 <p className="card-tag">{String(job.opportunity_type).replaceAll('_',' ')} · {job.organisation}</p><h3>{job.title}</h3><p>{job.description}</p>
                 {job.requirements?.length>0&&<ul>{job.requirements.map((item:string,i:number)=><li key={i}>{item}</li>)}</ul>}
-                {job.source_url&&<p className="small-note">Source: <a href={job.source_url} target="_blank" rel="noreferrer">{job.source_name||'Official source'}</a></p>}
                 {job.province&&<p className="small-note">Location: {job.province}{job.municipality?', '+job.municipality:''}</p>}
                 {job.opening_date&&<p className="small-note">Opens: {new Date(job.opening_date+'T00:00:00').toLocaleDateString()}</p>}{job.closing_date&&<p className="small-note">Closing date: {new Date(job.closing_date+'T00:00:00').toLocaleDateString()}</p>}
-                {job.application_url&&<a className="button button-primary" href={job.application_url} target="_blank" rel="noreferrer">View application details →</a>}
-                {!job.application_url&&job.application_email&&<a className="button button-primary" href={'mailto:'+job.application_email}>Apply by email →</a>}
+                <a className="button button-primary" href={window.location.pathname+'?opportunity='+encodeURIComponent(job.id)}>View details on MY SAFA MY WORLD →</a>
               </article>)}
               {opportunities.filter(job=>opportunityFilter==='all'||job.opportunity_type===opportunityFilter).length===0&&<p className="small-note">No currently published opportunities in this category. Check again soon.</p>}
             </div>
