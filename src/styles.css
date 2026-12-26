@@ -230,3 +230,18 @@
 .home-directors-bottom{margin-top:30px;padding:0 clamp(18px,5vw,64px);background:#f4f8fc}
 .director-admin-photo{width:76px;height:76px;object-fit:cover;border-radius:10px}
 @media(max-width:640px){.directors-heading{display:block}.directors-heading .under-link{display:inline-block;margin-top:14px}.director-card>img,.director-placeholder{height:230px}}
+
+
+/* Editable organisation identity and public footer details */
+.brand-logo{width:54px;height:54px;object-fit:contain;border-radius:50%;background:#fff;display:block}
+.footer-brand .brand-logo{width:58px;height:58px}
+.site-settings-manager .application-card h3{margin:18px 0 4px;color:var(--navy)}
+.site-settings-manager .application-card label{display:flex;flex-direction:column;gap:7px;margin:12px 0;font-weight:600;color:var(--navy)}
+.site-settings-manager .application-card input,.site-settings-manager .application-card textarea{width:100%;box-sizing:border-box;padding:12px;border:1px solid #d8e0ed;border-radius:8px;font:inherit;background:#fff}
+.site-settings-manager .application-card input[type=file]{padding:9px}
+.site-settings-manager .checkbox-line{display:flex!important;flex-direction:row!important;align-items:center;gap:10px}
+.site-settings-manager .checkbox-line input{width:auto}
+.form-hint{font-size:12px;color:#68758a}
+.footer-contact,.footer-bank{display:flex;flex-wrap:wrap;gap:10px 22px;margin:14px 0;color:#c7d5ed;font-size:12px}
+.footer-bank{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));padding:14px;border:1px solid rgba(255,255,255,.2);border-radius:8px}
+.footer-bank strong{grid-column:1/-1;color:#fff}
