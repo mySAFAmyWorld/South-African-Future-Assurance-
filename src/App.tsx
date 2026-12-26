@@ -355,6 +355,25 @@ function App() {
   }, [user]);
 
   useEffect(() => {
+    let active=true;
+    async function loadOwnedClub(){
+      if(!supabase||!user){setLeagueClub(null);return;}
+      const {data}=await supabase.from('league_clubs').select('*').eq('owner_user_id',user.id).maybeSingle();
+      if(!active)return;
+      setLeagueClub(data||null);
+      if(data){
+        const [players,coaches]=await Promise.all([
+          supabase.from('league_players').select('id,full_name,date_of_birth').eq('club_id',data.id).order('created_at',{ascending:false}),
+          supabase.from('league_coaches').select('*').eq('club_id',data.id).order('created_at',{ascending:false})
+        ]);
+        if(active){setTeamPlayers(players.data||[]);setTeamCoaches(coaches.data||[]);}
+      }
+    }
+    loadOwnedClub();
+    return ()=>{active=false;};
+  },[user]);
+
+  useEffect(() => {
     let active = true;
     async function loadAdminData() {
       if (!supabase || !user || !staffRole) return;
@@ -365,9 +384,11 @@ function App() {
       const { data } = await supabase.from('contact_messages')
         .select('id,full_name,email,subject,message,created_at')
         .order('created_at', { ascending: false }).limit(8);
+      const {data:pendingClubs}=await supabase.from('club_applications').select('*').eq('status','pending').order('created_at',{ascending:false});
       if (active) {
         setStats(Object.fromEntries(counts));
         setRecentMessages(data ?? []);
+        setClubApplications(pendingClubs ?? []);
       }
     }
     loadAdminData();
