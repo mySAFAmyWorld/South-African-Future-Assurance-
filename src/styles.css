@@ -125,3 +125,15 @@
 .member-registration-form label{display:flex;flex-direction:column;gap:7px}
 .member-registration-form input,.member-registration-form select{width:100%;min-width:0}
 @media(max-width:700px){.member-registration-wrap{padding:16px}.member-registration-form{grid-template-columns:1fr}.member-registration-form .card-tag,.member-registration-form .button,.member-registration-form .small-note{grid-column:auto}}
+
+
+/* Shareable, standalone SAFA programme pages and opportunity filters */
+.standalone-program-bar{min-height:64px;padding:14px 6%;display:flex;align-items:center;justify-content:space-between;gap:16px;background:#071b46;color:#fff}
+.standalone-program-bar strong{font:800 13px Manrope,sans-serif;letter-spacing:1.2px}
+.standalone-program-bar a{color:#d7e7ff;font-size:12px;font-weight:700;text-decoration:underline}
+.opportunity-filters{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 24px}
+.opportunity-filters button{border:1px solid #d5dfef;background:#fff;color:#29405f;border-radius:999px;padding:9px 13px;font:700 11px 'DM Sans',sans-serif;cursor:pointer}
+.opportunity-filters button.selected,.opportunity-filters button:hover{background:#1749a5;border-color:#1749a5;color:#fff}
+.opportunity-card ul{padding-left:20px;margin:0;color:#4f5f77;font-size:12px;line-height:1.7}
+.opportunity-card li{margin:3px 0}
+@media(max-width:520px){.standalone-program-bar{padding:12px 5%;align-items:flex-start;flex-direction:column;gap:8px}.opportunity-filters{gap:6px}.opportunity-filters button{padding:8px 10px;font-size:10px}}
