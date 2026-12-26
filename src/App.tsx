@@ -45,6 +45,11 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('home');
   const [teamApplicationResult, setTeamApplicationResult] = useState<{reference:string;name:string}|null>(null);
+  const [clubApplications, setClubApplications] = useState<any[]>([]);
+  const [teamCredentials, setTeamCredentials] = useState<any[]>([]);
+  const [leagueClub, setLeagueClub] = useState<any|null>(null);
+  const [teamPlayers, setTeamPlayers] = useState<any[]>([]);
+  const [teamCoaches, setTeamCoaches] = useState<any[]>([]);
   const [view, setView] = useState<'home' | 'auth' | 'dashboard'>('home');
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'reset' | 'newPassword'>('login');
   const [user, setUser] = useState<User | null>(null);
