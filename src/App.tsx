@@ -86,6 +86,7 @@ function App() {
   const [publicOrganisationPartners, setPublicOrganisationPartners] = useState<any[]>([]);
   const [pendingSponsors, setPendingSponsors] = useState<any[]>([]);
   const [pendingOrganisationPartners, setPendingOrganisationPartners] = useState<any[]>([]);
+  const [pendingMembershipRegistrations, setPendingMembershipRegistrations] = useState<any[]>([]);
   const [membershipProvince, setMembershipProvince] = useState('');
   const [membershipDistrict, setMembershipDistrict] = useState('');
 
@@ -287,6 +288,14 @@ function App() {
     } catch(err) {
       setFormMessage(err instanceof Error?err.message:'Organisation partnership could not be submitted.');
     } finally { setFormBusy(false); }
+  }
+
+  async function reviewMembershipRegistration(id:string,status:'approved'|'declined') {
+    if(!supabase || !['admin','super_admin'].includes(staffRole||''))return;
+    const {error:saveError}=await supabase.from('membership_registrations').update({status,reviewed_at:new Date().toISOString(),reviewed_by:user?.id||null}).eq('id',id);
+    if(saveError){setOpportunityAdminMessage(saveError.message);return;}
+    setPendingMembershipRegistrations(prev=>prev.filter(x=>x.id!==id));
+    setOpportunityAdminMessage('Membership registration status updated.');
   }
 
   async function reviewSafaApplication(table:'safa_sponsor_applications'|'safa_organisation_partnerships', id:string, status:'approved'|'declined') {
@@ -558,12 +567,14 @@ function App() {
       const {data:pendingClubs}=await supabase.from('club_applications').select('*').eq('status','pending').order('created_at',{ascending:false});
       const {data:pendingSponsorRows}=await supabase.from('safa_sponsor_applications').select('*').eq('status','pending').order('created_at',{ascending:false});
       const {data:pendingPartnerRows}=await supabase.from('safa_organisation_partnerships').select('*').in('status',['pending','reviewing']).order('created_at',{ascending:false});
+      const {data:pendingMemberRows}=await supabase.from('membership_registrations').select('*').eq('status','pending').order('submitted_at',{ascending:false});
       if (active) {
         setStats(Object.fromEntries(counts));
         setRecentMessages(data ?? []);
         setClubApplications(pendingClubs ?? []);
         setPendingSponsors(pendingSponsorRows ?? []);
         setPendingOrganisationPartners(pendingPartnerRows ?? []);
+        setPendingMembershipRegistrations(pendingMemberRows ?? []);
       }
     }
     loadAdminData();
@@ -728,6 +739,10 @@ function App() {
               {teamCredentials.map(item=><article className="application-card" key={item.id}><h3>Team login created: {item.team_name}</h3><p>Payment reference: {item.payment_reference}</p><p>Email: <strong>{item.email}</strong></p><p>Temporary password: <strong>{item.temporary_password}</strong></p><button className="button button-primary" type="button" onClick={()=>navigator.clipboard?.writeText('Email: '+item.email+'; Temporary password: '+item.temporary_password)}>Copy credentials</button><p className="small-note">Share this temporary password privately. The team should change it after signing in.</p></article>)}
             </section>
             <section className="admin-list">
+              <div className="admin-list-head"><div><p className="eyebrow blue">MEMBERSHIP REVIEW</p><h2>New member registrations</h2></div><span>{pendingMembershipRegistrations.length} pending</span></div>
+              {pendingMembershipRegistrations.length===0?<p className="empty-state">No pending membership registrations.</p>:pendingMembershipRegistrations.map(item=><article className="message-row" key={item.id}><div><strong>{item.full_name}</strong><span>ID number: {item.national_id_number} · Cellphone: {item.cellphone_number}</span><p>{item.province} · {item.district} · {item.municipality}{item.town_or_village?', '+item.town_or_village:''}{item.area_or_section?', '+item.area_or_section:''} · {item.membership_type.replace('_',' ')}</p>{item.email&&<p>{item.email}</p>}<button className="button button-primary" onClick={()=>reviewMembershipRegistration(item.id,'approved')}>Approve member</button> <button className="button button-light" onClick={()=>reviewMembershipRegistration(item.id,'declined')}>Decline</button></div><time>{new Date(item.submitted_at).toLocaleDateString()}</time></article>)}
+            </section>
+            <section className="admin-list">
               <div className="admin-list-head"><div><p className="eyebrow blue">SPONSORSHIP REVIEW</p><h2>Pending company sponsorships</h2></div><span>{pendingSponsors.length} pending</span></div>
               {pendingSponsors.length===0?<p className="empty-state">No pending sponsorship applications.</p>:pendingSponsors.map(item=><article className="message-row" key={item.id}><div><strong>{item.organisation_name} · {String(item.sponsor_level).replace('_',' ')}</strong><span>{item.email} · {item.phone} · R{Number(item.annual_value).toLocaleString('en-ZA')} per year</span><p>{item.payment_frequency} payments of R{Number(item.payment_amount).toLocaleString('en-ZA')} · {item.contribution_description||'No additional notes'}</p><button className="button button-primary" onClick={()=>reviewSafaApplication('safa_sponsor_applications',item.id,'approved')}>Approve sponsor</button> <button className="button button-light" onClick={()=>reviewSafaApplication('safa_sponsor_applications',item.id,'declined')}>Decline</button></div></article>)}
             </section>
@@ -758,7 +773,7 @@ function App() {
       </header>
       {notice && <div className="home-notice" role="status">{notice}<button onClick={()=>setNotice('')} aria-label="Dismiss message">×</button></div>}
       <main id="home">
-        <section data-section="home" className={activeSection==='home'?'hero active-section':'hero'}><div className="hero-glow"></div><div className="hero-content"><p className="eyebrow"><span></span> A movement for possibility</p><h1>MY SAFA.<br /><em>MY WORLD.</em></h1><p className="hero-lead">We don't predict the future.<br /><strong>We create the future.</strong></p><p className="hero-support">Let's walk tall. We can't be ignored forever.</p><div className="hero-actions"><button className="button button-light" onClick={()=>openAuth('register')}>Become a member <span>→</span></button><a className="text-link" href="#about">Discover our mission <span>↓</span></a></div></div><div className="hero-side-note">YOUR VOICE · YOUR FUTURE · YOUR POWER</div><div className="hero-bottom"><span>01 / BUILDING TOMORROW</span><span>UNITED IN PURPOSE</span></div></section>
+        <section data-section="home" className={activeSection==='home'?'hero active-section':'hero'}><div className="hero-glow"></div><div className="hero-content"><p className="eyebrow"><span></span> A movement for possibility</p><h1>MY SAFA.<br /><em>MY WORLD.</em></h1><p className="hero-lead">We don't predict the future.<br /><strong>We create the future.</strong></p><p className="hero-support">Let's walk tall. We can't be ignored forever.</p><div className="hero-actions"><button className="button button-light" onClick={()=>selectSection('membership')}>Become a member <span>→</span></button><a className="text-link" href="#about">Discover our mission <span>↓</span></a></div></div><div className="hero-side-note">YOUR VOICE · YOUR FUTURE · YOUR POWER</div><div className="hero-bottom"><span>01 / BUILDING TOMORROW</span><span>UNITED IN PURPOSE</span></div></section>
         <section data-section="about" className={activeSection==='about'?'intro section-wrap active-section':'intro section-wrap'} id="about"><div className="section-kicker">WHO WE ARE <span>01</span></div><div className="intro-grid"><h2>We are who<br /><em>we think we are.</em></h2><div className="intro-copy"><p className="large-copy">South African Future Assurance (SAFA) is committed to helping young people and communities turn potential into progress.</p><p>We work to widen access to opportunity through education, mentorship, sport, culture, skills development and community participation. Our vision is a future shaped by people who have the confidence and support to create it.</p><a className="under-link" href="#opportunities">Explore what we do <span>→</span></a></div></div></section>
         <section data-section="about" className={activeSection==='about'?'mission-band active-section':'mission-band'}><div className="mission-inner"><span className="quote-mark">“</span><p>Let's walk tall.<br /><strong>We can't be ignored forever.</strong></p><span className="mission-label">A MESSAGE TO THE NEXT GENERATION</span></div></section>
         <section data-section="opportunities" className={activeSection==='opportunities'?'programmes section-wrap active-section':'programmes section-wrap'} id="opportunities"><div className="section-kicker">OUR WORK <span>02</span></div><div className="section-heading"><div><p className="eyebrow blue">TURNING PURPOSE INTO ACTION</p><h2>Where potential<br /><em>meets opportunity.</em></h2></div><p>Explore the programmes and platforms through which SAFA supports young people and strengthens communities.</p></div><div className="programme-grid">{programmes.map(item=><article className="programme-card" key={item.number}><div className="card-top"><span>{item.number}</span><span className="card-arrow">↗</span></div><p className="card-tag">{item.tag}</p><h3>{item.title}</h3><p className="card-text">{item.text}</p><a href="#membership" aria-label={`Learn about ${item.title}`}>Learn more <span>→</span></a></article>)}</div></section>
