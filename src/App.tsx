@@ -554,7 +554,7 @@ function App() {
           {navigation.map(([label, id]) => <a key={id} href={`#${id}`} aria-current={activeSection===id?'page':undefined} onClick={e=>{e.preventDefault();selectSection(id);}}>{label}</a>)}
           <a className="nav-join" href="#membership" onClick={e=>{e.preventDefault();selectSection('membership');}}>Join SAFA <span>↗</span></a>
         </nav>
-        <div className="header-account">{user ? <button onClick={()=>setView('dashboard')}>My account ↗</button> : <button onClick={()=>openAuth('login')}>Member login</button>}</div>
+        <div className="header-account">{user ? <button onClick={()=>setView(leagueClub?'club':'dashboard')}>My account ↗</button> : <button onClick={()=>openAuth('login')}>Member login</button>}</div>
       </header>
       {notice && <div className="home-notice" role="status">{notice}<button onClick={()=>setNotice('')} aria-label="Dismiss message">×</button></div>}
       <main id="home">
