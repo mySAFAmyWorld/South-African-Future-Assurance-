@@ -3,6 +3,7 @@ import type { User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import AdminPublishing, { PublicSectionFeed, PublicDirectors } from './AdminPublishing';
 import StaffRoleManager from './StaffRoleManager';
+import SiteSettingsManager, { type SiteSettings } from './SiteSettingsManager';
 
 const navigation = [
   ['Home', 'home'], ['About SAFA', 'about'], ['Membership', 'membership'], ['Our Programmes', 'opportunities'], ['Jobs & Bursaries', 'jobs'],
@@ -99,6 +100,7 @@ function App() {
   const [pendingMembershipRegistrations, setPendingMembershipRegistrations] = useState<any[]>([]);
   const [membershipProvince, setMembershipProvince] = useState('');
   const [membershipDistrict, setMembershipDistrict] = useState('');
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>({ organisation_name: 'South African Future Assurance', phone: '060 899 0644', email: 'myafamyworld@gmail.com', footer_message: "We don't predict the future. We create the future.", show_bank_details: false });
 
   async function submitPublicForm(event: FormEvent<HTMLFormElement>, table: string, build: (values: FormData) => Record<string, unknown>) {
     event.preventDefault();
@@ -120,6 +122,7 @@ function App() {
 
   useEffect(() => {
     if (!supabase) return;
+    supabase.from('safa_site_settings').select('settings').eq('id', 1).maybeSingle().then(({data}) => { if (data?.settings) setSiteSettings((current) => ({...current, ...(data.settings as SiteSettings)})); });
     Promise.all([
       supabase.from('league_public_standings').select('*'),
       supabase.from('league_public_scorers').select('*'),
@@ -648,7 +651,7 @@ function App() {
   if (view === 'auth') {
     return (
       <div className="account-shell">
-        <div className="account-top"><a className="brand" href="#home" onClick={() => setView('home')}><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a><button className="account-back" onClick={() => setView('home')}>Back to website</button></div>
+        <div className="account-top"><a className="brand" href="#home" onClick={() => setView('home')}>{siteSettings.logo_url ? <img className="brand-logo" src={siteSettings.logo_url} alt="SAFA logo" /> : <span className="brand-mark">SAFA</span>}<span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a><button className="account-back" onClick={() => setView('home')}>Back to website</button></div>
         <main className="account-card">
           <p className="eyebrow blue">MY SAFA MY WORLD</p>
           <h1>{authMode === 'register' ? 'Join the movement.' : authMode === 'reset' ? 'Reset your password.' : authMode === 'newPassword' ? 'Choose a new password.' : 'Welcome back.'}</h1>
@@ -714,13 +717,14 @@ function App() {
   if (view === 'dashboard') {
     return (
       <div className="admin-shell">
-        <header className="admin-header"><a className="brand" href="#home" onClick={()=>setView('home')}><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a><div><span className="admin-user">{user?.email}</span><button className="account-back" onClick={signOut}>Sign out</button></div></header>
+        <header className="admin-header"><a className="brand" href="#home" onClick={()=>setView('home')}>{siteSettings.logo_url ? <img className="brand-logo" src={siteSettings.logo_url} alt="SAFA logo" /> : <span className="brand-mark">SAFA</span>}<span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a><div><span className="admin-user">{user?.email}</span><button className="account-back" onClick={signOut}>Sign out</button></div></header>
         <main className="admin-main">
           <p className="eyebrow blue">SAFA MANAGEMENT</p><h1>Administration dashboard</h1>
           {!user ? <section className="admin-pending"><h2>Staff sign-in required</h2><p>This area is restricted to authorised SAFA staff.</p><button className="button button-primary" onClick={()=>openAuth('login')}>Sign in securely</button></section> : roleLoading ? <section className="admin-pending"><p>Checking your staff permissions…</p></section> : leagueClub ? <section className="admin-pending"><h2>Team account detected</h2><p>Open your private team management area.</p><button className="button button-primary" onClick={()=>setView('club')}>Open team portal</button></section> : !staffRole ? <section className="admin-pending"><h2>Administrator access not yet assigned</h2><p>Your account is signed in, but it does not currently have a staff role. For security, administrator access must be assigned by the database owner after verifying the intended administrator's email.</p><p>Signed in as <strong>{user.email}</strong></p><button className="button button-primary" onClick={()=>setView('home')}>Return to website</button></section> : <>
             <p className="admin-welcome">Signed in with <strong>{staffRole.replace('_',' ')}</strong> permissions.</p>
             <div className="admin-stats">{adminTables.map(([label])=><article key={label}><span>{label}</span><strong>{stats[label] ?? '—'}</strong></article>)}</div>
             {staffRole === 'super_admin' && <StaffRoleManager />}
+            {['admin','super_admin'].includes(staffRole || '') && <SiteSettingsManager onSaved={setSiteSettings} />}
             {['admin','super_admin'].includes(staffRole || '') && <AdminPublishing />}
             {['admin','super_admin','employment_officer'].includes(staffRole || '') && <section className="admin-list">
               <div className="admin-list-head"><div><p className="eyebrow blue">QUALIFICATION SEARCH</p><h2>Find suitable job seekers</h2></div></div>
@@ -777,7 +781,7 @@ function App() {
       {standaloneProgram ? <div className="standalone-program-bar"><strong>SAFA · {standaloneProgram === 'education' ? 'EDUCATION LEAP' : standaloneProgram === 'league' ? 'DEVELOPMENT LEAGUE' : 'JOBS, BURSARIES & STUDY OPPORTUNITIES'}</strong><a href="https://mysafamyworld.github.io/South-African-Future-Assurance/">Visit the main SAFA website ↗</a></div> : <>
         <div className="announcement">SOUTH AFRICAN FUTURE ASSURANCE <span>•</span> MY SAFA MY WORLD</div>
         <header className="site-header">
-          <a className="brand" href="#home" onClick={e=>{e.preventDefault();selectSection('home');}} aria-label="SAFA home"><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a>
+          <a className="brand" href="#home" onClick={e=>{e.preventDefault();selectSection('home');}} aria-label="SAFA home">{siteSettings.logo_url ? <img className="brand-logo" src={siteSettings.logo_url} alt="SAFA logo" /> : <span className="brand-mark">SAFA</span>}<span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a>
           <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation" aria-expanded={menuOpen}><span></span><span></span><span></span></button>
           <nav className={menuOpen ? 'main-nav open' : 'main-nav'}>
             {navigation.map(([label, id]) => <a key={id} href={`#${id}`} aria-current={activeSection===id?'page':undefined} onClick={e=>{e.preventDefault();selectSection(id);}}>{label}</a>)}
@@ -1032,7 +1036,7 @@ function App() {
         </section>
       <div className="home-directors-bottom"><PublicDirectors preview /></div>
       </main>
-      <footer className="footer"><a className="brand footer-brand" href="#home"><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a><p>We don't predict the future. We create the future.</p><div className="footer-bottom"><span>© {new Date().getFullYear()} South African Future Assurance</span><span>MY SAFA MY WORLD</span><button onClick={()=>setView('dashboard')}>Staff access</button><a href="#home">Back to top ↑</a></div></footer>
+      <footer className="footer"><a className="brand footer-brand" href="#home">{siteSettings.logo_url ? <img className="brand-logo" src={siteSettings.logo_url} alt="SAFA logo" /> : <span className="brand-mark">SAFA</span>}<span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a><p>{siteSettings.footer_message || "We don't predict the future. We create the future."}</p><div className="footer-contact"><span>{siteSettings.registration_number && `NPO / Registration: ${siteSettings.registration_number}`}</span><span>{siteSettings.phone && `Tel: ${siteSettings.phone}`}</span><span>{siteSettings.email}</span><span>{siteSettings.address}</span></div>{siteSettings.show_bank_details && <div className="footer-bank"><strong>Organisation banking details</strong><span>{siteSettings.bank_name}</span><span>{siteSettings.account_name}</span><span>Account: {siteSettings.account_number}</span><span>Branch: {siteSettings.branch_code}</span><span>{siteSettings.account_type}</span></div>}<div className="footer-bottom"><span>© {new Date().getFullYear()} {siteSettings.organisation_name || "South African Future Assurance"}</span><span>MY SAFA MY WORLD</span><button onClick={()=>setView('dashboard')}>Staff access</button><a href="#home">Back to top ↑</a></div></footer>
     </>
   );
 }
