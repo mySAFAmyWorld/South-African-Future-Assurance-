@@ -207,3 +207,17 @@ export default function AdminPublishing({ publicSlug }: { publicSlug?: string | 
     </>}
   </section>;
 }
+
+
+export function PublicSectionFeed({sectionKey}:{sectionKey:string}) {
+  const [items,setItems]=useState<Post[]>([]);
+  useEffect(()=>{
+    let active=true;
+    if(!supabase)return;
+    supabase.from('safa_content_posts').select('*').eq('section_key',sectionKey).eq('status','published').order('published_at',{ascending:false}).limit(12)
+      .then(({data})=>{if(active)setItems((data||[]) as Post[]);});
+    return ()=>{active=false;};
+  },[sectionKey]);
+  if(!items.length)return null;
+  return <div className="safa-public-section-feed"><p className="eyebrow blue">LATEST SAFA UPDATES</p><div className="safa-public-post-grid">{items.map(post=><article key={post.id}><h3>{post.title}</h3><p>{post.body}</p>{post.image_urls?.map((url,i)=><img key={i} src={url} alt={post.title+' photo '+(i+1)}/>)}</article>)}</div></div>;
+}
