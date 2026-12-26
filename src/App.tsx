@@ -31,6 +31,7 @@ const southAfricanDistricts: Record<string, string[]> = {
 const southAfricanProvinces = Object.keys(southAfricanDistricts);
 
 const adminTables = [
+  ['Membership registrations', 'membership_registrations'],
   ['Membership applications', 'membership_applications'],
   ['Job seeker profiles', 'jobseeker_profiles'],
   ['Employment opportunities', 'safa_opportunities'],
@@ -85,6 +86,8 @@ function App() {
   const [publicOrganisationPartners, setPublicOrganisationPartners] = useState<any[]>([]);
   const [pendingSponsors, setPendingSponsors] = useState<any[]>([]);
   const [pendingOrganisationPartners, setPendingOrganisationPartners] = useState<any[]>([]);
+  const [membershipProvince, setMembershipProvince] = useState('');
+  const [membershipDistrict, setMembershipDistrict] = useState('');
 
   async function submitPublicForm(event: FormEvent<HTMLFormElement>, table: string, build: (values: FormData) => Record<string, unknown>) {
     event.preventDefault();
@@ -124,6 +127,41 @@ function App() {
       setLeagueScorers((scorers.data ?? []).sort((a: any, b: any) => b.goals-a.goals || b.assists-a.assists));
     });
   }, []);
+
+  async function submitMemberRegistration(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormMessage('');
+    if (!supabase) { setFormMessage('The membership registration service is temporarily unavailable. Please try again later.'); return; }
+    const form=event.currentTarget;
+    const values=new FormData(form);
+    const idNumber=String(values.get('national_id_number')||'').trim();
+    const phone=String(values.get('cellphone_number')||'').trim();
+    if(!/^[0-9]{13}$/.test(idNumber)){setFormMessage('Please enter a valid 13-digit South African ID number.');return;}
+    if(phone.replace(/[^0-9]/g,'').length<9){setFormMessage('Please enter a valid cellphone number.');return;}
+    setFormBusy(true);
+    try{
+      const {error:saveError}=await supabase.from('membership_registrations').insert({
+        full_name:String(values.get('full_name')||'').trim(),
+        national_id_number:idNumber,
+        cellphone_number:phone,
+        email:String(values.get('email')||'').trim()||null,
+        province:String(values.get('province')||''),
+        district:String(values.get('district')||''),
+        municipality:String(values.get('municipality')||'').trim(),
+        town_or_village:String(values.get('town_or_village')||'').trim()||null,
+        area_or_section:String(values.get('area_or_section')||'').trim()||null,
+        membership_type:String(values.get('membership_type')||'annual'),
+      });
+      if(saveError)throw saveError;
+      form.reset();
+      setMembershipProvince('');
+      setMembershipDistrict('');
+      setFormMessage('Your SAFA membership registration has been submitted successfully. No email verification is required. SAFA will contact you on your cellphone after reviewing your registration.');
+    }catch(err){
+      const message=err instanceof Error?err.message:'Membership registration could not be completed.';
+      setFormMessage(message.toLowerCase().includes('duplicate')||message.toLowerCase().includes('unique')?'This ID number is already registered with SAFA. Please contact the organisation if you need help.':message);
+    }finally{setFormBusy(false);}
+  }
 
   async function submitEducationLearner(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -777,14 +815,26 @@ function App() {
           <div className="section-kicker">TAKE THE NEXT STEP <span>04</span></div>
           <div className="section-heading"><div><p className="eyebrow blue">GET CONNECTED</p><h2>Put your plans<br /><em>into motion.</em></h2></div><p>Use the forms below to apply for a programme or contact the SAFA team. Submissions are sent to the SAFA database for follow-up.</p></div>
           {formMessage && <p className="form-feedback" role="status">{formMessage}</p>}
-          {user ? <div className="application-grid">
-            <form className="application-card" onSubmit={e=>submitPublicForm(e,'membership_applications',v=>({user_id:user.id,membership_type:String(v.get('membership_type')),motivation:String(v.get('motivation')||'')}))}>
-              <p className="card-tag">SAFA MEMBERSHIP</p><h3>Apply for membership</h3>
-              <label>Membership option<select name="membership_type" defaultValue="annual"><option value="annual">Annual membership</option><option value="five_year">Five-year membership</option><option value="lifetime">Lifetime membership</option></select></label>
-              <label>Why would you like to join SAFA?<textarea name="motivation" rows={4}/></label>
-              <button className="button button-primary" disabled={formBusy}>Submit membership application →</button>
+          <div className="member-registration-wrap">
+            <div className="section-heading"><div><p className="eyebrow blue">JOIN AFRICAN FUTURE ASSURANCE</p><h2>Become a<br/><em>SAFA member.</em></h2></div><p>Complete your details and choose where you live. You do not need an email address or email verification to submit your membership registration.</p></div>
+            <form className="application-card member-registration-form" onSubmit={submitMemberRegistration}>
+              <p className="card-tag">NEW MEMBER REGISTRATION</p>
+              <label>Full names and surname<input name="full_name" required minLength={3} autoComplete="name" placeholder="Enter your full names"/></label>
+              <label>South African ID number<input name="national_id_number" required inputMode="numeric" pattern="[0-9]{13}" minLength={13} maxLength={13} placeholder="13-digit ID number"/></label>
+              <label>Cellphone number<input name="cellphone_number" required type="tel" autoComplete="tel" placeholder="e.g. 060 123 4567"/></label>
+              <label>Email address (optional)<input name="email" type="email" autoComplete="email" placeholder="Optional — no email verification"/></label>
+              <label>Province<select name="province" required value={membershipProvince} onChange={e=>{setMembershipProvince(e.target.value);setMembershipDistrict('');}}><option value="">Choose province</option>{southAfricanProvinces.map(p=><option key={p}>{p}</option>)}</select></label>
+              <label>District<select name="district" required value={membershipDistrict} onChange={e=>setMembershipDistrict(e.target.value)} disabled={!membershipProvince}><option value="">Choose district</option>{(southAfricanDistricts[membershipProvince]||[]).map(d=><option key={d}>{d}</option>)}</select></label>
+              <label>Municipality<input name="municipality" required list="membership-municipality-options" placeholder="Choose or enter your municipality"/></label>
+              <datalist id="membership-municipality-options"><option value="City of Tshwane"/><option value="City of Johannesburg"/><option value="City of Ekurhuleni"/><option value="Mogalakwena"/><option value="Lepelle-Nkumpi"/><option value="Polokwane"/><option value="Greater Letaba"/><option value="Greater Tzaneen"/><option value="Makhado"/><option value="Thulamela"/><option value="Molemole"/><option value="Blouberg"/><option value="Lephalale"/><option value="Modimolle-Mookgophong"/><option value="Thabazimbi"/><option value="Moses Kotane"/><option value="Rustenburg"/><option value="Madibeng"/><option value="Emfuleni"/><option value="Midvaal"/><option value="Lesedi"/><option value="Rand West City"/><option value="Merafong City"/><option value="Mogale City"/><option value="Drakenstein"/><option value="Stellenbosch"/><option value="George"/><option value="Bitou"/><option value="Knysna"/><option value="Nelson Mandela Bay"/><option value="Buffalo City"/><option value="eThekwini"/><option value="Msunduzi"/></datalist>
+              <label>Town / village<input name="town_or_village" placeholder="Your town or village"/></label>
+              <label>Area / section (optional)<input name="area_or_section" placeholder="Your area, ward or section"/></label>
+              <label>Membership type<select name="membership_type" defaultValue="annual"><option value="annual">Annual membership</option><option value="five_year">Five-year membership</option><option value="lifetime">Lifetime membership</option></select></label>
+              <button className="button button-primary" disabled={formBusy}>Register as a SAFA member →</button>
+              <p className="small-note">Your ID number and contact details are private and available only to authorised SAFA staff for membership administration. Keep your cellphone number active so SAFA can contact you.</p>
             </form>
-
+          </div>
+          {user ? <div className="application-grid">
             <form className="application-card employment-form" onSubmit={submitJobseekerProfile}>
               <p className="card-tag">SAFA EMPLOYMENT DATABASE</p><h3>Build your employment profile</h3>
               <p className="small-note">Choose your province, district, municipality, town and area. Area is optional if it is not available.</p>
