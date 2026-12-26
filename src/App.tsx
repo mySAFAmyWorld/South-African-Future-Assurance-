@@ -686,6 +686,14 @@ function App() {
               {clubApplications.length===0?<p className="empty-state">No pending team applications.</p>:clubApplications.map(app=><article className="message-row" key={app.id}><div><strong>{app.club_name}</strong><span>{app.section} · {(app.divisions||[]).join(', ')} · {app.contact_email}</span><p>Payment reference: <strong>{app.payment_reference}</strong> · Payment: {app.payment_status||'pending'}</p><p>{app.contact_person} · {app.contact_phone}</p><button className="button button-primary" onClick={()=>issueTeamLogin(app.id)}>Approve & generate team login</button></div></article>)}
               {teamCredentials.map(item=><article className="application-card" key={item.id}><h3>Team login created: {item.team_name}</h3><p>Payment reference: {item.payment_reference}</p><p>Email: <strong>{item.email}</strong></p><p>Temporary password: <strong>{item.temporary_password}</strong></p><button className="button button-primary" type="button" onClick={()=>navigator.clipboard?.writeText('Email: '+item.email+'; Temporary password: '+item.temporary_password)}>Copy credentials</button><p className="small-note">Share this temporary password privately. The team should change it after signing in.</p></article>)}
             </section>
+            <section className="admin-list">
+              <div className="admin-list-head"><div><p className="eyebrow blue">SPONSORSHIP REVIEW</p><h2>Pending company sponsorships</h2></div><span>{pendingSponsors.length} pending</span></div>
+              {pendingSponsors.length===0?<p className="empty-state">No pending sponsorship applications.</p>:pendingSponsors.map(item=><article className="message-row" key={item.id}><div><strong>{item.organisation_name} · {String(item.sponsor_level).replace('_',' ')}</strong><span>{item.email} · {item.phone} · R{Number(item.annual_value).toLocaleString('en-ZA')} per year</span><p>{item.payment_frequency} payments of R{Number(item.payment_amount).toLocaleString('en-ZA')} · {item.contribution_description||'No additional notes'}</p><button className="button button-primary" onClick={()=>reviewSafaApplication('safa_sponsor_applications',item.id,'approved')}>Approve sponsor</button> <button className="button button-light" onClick={()=>reviewSafaApplication('safa_sponsor_applications',item.id,'declined')}>Decline</button></div></article>)}
+            </section>
+            <section className="admin-list">
+              <div className="admin-list-head"><div><p className="eyebrow blue">ORGANISATION NETWORK</p><h2>Pending organisation partners</h2></div><span>{pendingOrganisationPartners.length} pending</span></div>
+              {pendingOrganisationPartners.length===0?<p className="empty-state">No pending organisation partnership applications.</p>:pendingOrganisationPartners.map(item=><article className="message-row" key={item.id}><div><strong>{item.organisation_name}</strong><span>{item.organisation_type} · {item.email} · {item.phone}</span><p>{item.mission||'No mission statement'} · Collaboration: {(item.collaboration_areas||[]).join(', ')}</p><button className="button button-primary" onClick={()=>reviewSafaApplication('safa_organisation_partnerships',item.id,'approved')}>Approve organisation partner</button> <button className="button button-light" onClick={()=>reviewSafaApplication('safa_organisation_partnerships',item.id,'declined')}>Decline</button></div></article>)}
+            </section>
             <section className="admin-list"><div className="admin-list-head"><div><p className="eyebrow blue">INBOX</p><h2>Recent contact enquiries</h2></div><span>{recentMessages.length} shown</span></div>
               {recentMessages.length===0 ? <p className="empty-state">No contact enquiries have been received yet.</p> : recentMessages.map(item=><article className="message-row" key={item.id}><div><strong>{item.full_name}</strong><span>{item.email} · {item.subject || 'General enquiry'}</span><p>{item.message}</p></div><time>{new Date(item.created_at).toLocaleDateString()}</time></article>)}
             </section>
@@ -735,7 +743,7 @@ function App() {
             <div className="education-schools"><h3>Participating schools</h3><div className="application-grid">{educationSchools.map(s=><article className="application-card" key={s.id}><h3>{s.school_name}</h3><p>{s.learner_count} learners · Grade 9: {s.grade_9_count} · Grade 10: {s.grade_10_count}</p></article>)}{educationSchools.length===0&&<p className="small-note">The participating school directory will grow as learners register.</p>}</div></div>
           </div>
         </section>
-        <section data-section="membership mentor culture events partnerships" className={['membership','mentor','culture','events','partnerships'].includes(activeSection)?'simple-sections section-wrap active-section':'simple-sections section-wrap'} id="membership"><div className="section-kicker">GET INVOLVED <span>03</span></div><div className="involvement-grid"><div><p className="eyebrow blue">YOUR PLACE IN SAFA</p><h2>Be part of<br /><em>the future.</em></h2><p>Membership is an opportunity to connect, participate and contribute to a growing community of people who believe in creating positive change.</p><button className="button button-primary" onClick={()=>openAuth('register')}>Join SAFA <span>→</span></button></div><div className="involvement-list"><a id="mentor" href="#contact"><span>01</span><strong>Your Mentor</strong><span>↗</span></a><a id="league" href="#league-table"><span>02</span><strong>U13 & U15 Development League</strong><span>↗</span></a><a id="culture" href="#contact"><span>03</span><strong>Arts, Culture & Events</strong><span>↗</span></a><a id="events" href="#contact"><span>04</span><strong>Events Calendar</strong><span>↗</span></a><a href="#contact"><span>05</span><strong>SAFA Publications</strong><span>↗</span></a><a href="#contact"><span>06</span><strong>Partnerships & Sponsorships</strong><span>↗</span></a></div></div></section>
+        <section data-section="membership mentor culture events" className={['membership','mentor','culture','events'].includes(activeSection)?'simple-sections section-wrap active-section':'simple-sections section-wrap'} id="membership"><div className="section-kicker">GET INVOLVED <span>03</span></div><div className="involvement-grid"><div><p className="eyebrow blue">YOUR PLACE IN SAFA</p><h2>Be part of<br /><em>the future.</em></h2><p>Membership is an opportunity to connect, participate and contribute to a growing community of people who believe in creating positive change.</p><button className="button button-primary" onClick={()=>openAuth('register')}>Join SAFA <span>→</span></button></div><div className="involvement-list"><a id="mentor" href="#contact"><span>01</span><strong>Your Mentor</strong><span>↗</span></a><a id="league" href="#league-table"><span>02</span><strong>U13 & U15 Development League</strong><span>↗</span></a><a id="culture" href="#contact"><span>03</span><strong>Arts, Culture & Events</strong><span>↗</span></a><a id="events" href="#contact"><span>04</span><strong>Events Calendar</strong><span>↗</span></a><a href="#contact"><span>05</span><strong>SAFA Publications</strong><span>↗</span></a><a href="#contact"><span>06</span><strong>Partnerships & Sponsorships</strong><span>↗</span></a></div></div></section>
         <section data-section="league" className={activeSection==='league'?'section-wrap league-public active-section':'section-wrap league-public'} id="league-table">
           <div className="section-kicker">SAFA DEVELOPMENT LEAGUE <span>03</span></div>
           <div className="section-heading"><div><p className="eyebrow blue">U13 & U15 FOOTBALL</p><h2>Clubs. Teams.<br /><em>Future champions.</em></h2></div><p>Standings update from recorded match results: 3 points for a win, 1 for a draw and 0 for a loss. Teams level on points are ordered by goal difference, then goals scored.</p></div>
@@ -812,7 +820,27 @@ function App() {
               {opportunities.length===0&&<p className="small-note">New opportunities will be published here as SAFA verifies and adds them.</p>}
             </div>
           </section>
-          <section className="section-wrap safa-applications safa-partnership-hub" id="partnerships">
+
+          <div className="application-grid">
+            <form className="application-card" onSubmit={e=>submitPublicForm(e,'mentor_requests',v=>({applicant_name:String(v.get('name')),email:String(v.get('email')||''),phone:String(v.get('phone')||''),interests:String(v.get('interests')||''),support_needed:String(v.get('support')||''),user_id:user?.id||null}))}>
+              <p className="card-tag">YOUR MENTOR</p><h3>Request a mentor</h3>
+              <label>Full name<input name="name" required/></label><label>Email<input name="email" type="email"/></label><label>Phone<input name="phone" type="tel"/></label><label>Interests<input name="interests" placeholder="Career, business, education, sport"/></label><label>What guidance do you need?<textarea name="support" rows={3}/></label>
+              <button className="button button-primary" disabled={formBusy}>Request a mentor →</button>
+            </form>
+
+            <form className="application-card" onSubmit={e=>submitPublicForm(e,'volunteer_applications',v=>({full_name:String(v.get('name')),email:String(v.get('email')||''),phone:String(v.get('phone')||''),area:String(v.get('area')||''),interests:String(v.get('interests')||''),availability:String(v.get('availability')||''),user_id:user?.id||null}))}>
+              <p className="card-tag">COMMUNITY & VOLUNTEERING</p><h3>Become a volunteer</h3>
+              <label>Full name<input name="name" required/></label><label>Email<input name="email" type="email"/></label><label>Phone<input name="phone" type="tel"/></label><label>Your area / community<input name="area"/></label><label>How would you like to help?<textarea name="interests" rows={3}/></label><label>Availability<input name="availability" placeholder="Weekends, weekdays, school holidays"/></label>
+              <button className="button button-primary" disabled={formBusy}>Apply to volunteer →</button>
+            </form>
+            <form className="application-card" onSubmit={e=>submitPublicForm(e,'contact_messages',v=>({full_name:String(v.get('name')),email:String(v.get('email')),subject:String(v.get('subject')||''),message:String(v.get('message'))}))}>
+              <p className="card-tag">CONTACT SAFA</p><h3>Send us a message</h3>
+              <label>Your name<input name="name" required/></label><label>Email<input name="email" type="email" required/></label><label>Subject<input name="subject"/></label><label>Message<textarea name="message" rows={4} required/></label>
+              <button className="button button-primary" disabled={formBusy}>Send message →</button>
+            </form>
+          </div>
+        </section>
+          <section data-section="partnerships" className={activeSection==='partnerships'?'section-wrap safa-applications safa-partnership-hub active-section':'section-wrap safa-applications safa-partnership-hub'} id="partnerships">
             <div className="section-heading"><div><p className="eyebrow blue">WORK WITH SAFA</p><h2>Partner with us.<br/><em>Invest in futures.</em></h2></div><p>Companies can sponsor SAFA programmes and organisations can join our network to collaborate, support one another and grow under the AFA umbrella.</p></div>
             {formMessage&&<p className="form-feedback" role="status">{formMessage}</p>}
             <h3 className="partner-subheading">Sponsorship opportunities</h3>
@@ -851,25 +879,6 @@ function App() {
               </form>
             </div>
           </section>
-          <div className="application-grid">
-            <form className="application-card" onSubmit={e=>submitPublicForm(e,'mentor_requests',v=>({applicant_name:String(v.get('name')),email:String(v.get('email')||''),phone:String(v.get('phone')||''),interests:String(v.get('interests')||''),support_needed:String(v.get('support')||''),user_id:user?.id||null}))}>
-              <p className="card-tag">YOUR MENTOR</p><h3>Request a mentor</h3>
-              <label>Full name<input name="name" required/></label><label>Email<input name="email" type="email"/></label><label>Phone<input name="phone" type="tel"/></label><label>Interests<input name="interests" placeholder="Career, business, education, sport"/></label><label>What guidance do you need?<textarea name="support" rows={3}/></label>
-              <button className="button button-primary" disabled={formBusy}>Request a mentor →</button>
-            </form>
-
-            <form className="application-card" onSubmit={e=>submitPublicForm(e,'volunteer_applications',v=>({full_name:String(v.get('name')),email:String(v.get('email')||''),phone:String(v.get('phone')||''),area:String(v.get('area')||''),interests:String(v.get('interests')||''),availability:String(v.get('availability')||''),user_id:user?.id||null}))}>
-              <p className="card-tag">COMMUNITY & VOLUNTEERING</p><h3>Become a volunteer</h3>
-              <label>Full name<input name="name" required/></label><label>Email<input name="email" type="email"/></label><label>Phone<input name="phone" type="tel"/></label><label>Your area / community<input name="area"/></label><label>How would you like to help?<textarea name="interests" rows={3}/></label><label>Availability<input name="availability" placeholder="Weekends, weekdays, school holidays"/></label>
-              <button className="button button-primary" disabled={formBusy}>Apply to volunteer →</button>
-            </form>
-            <form className="application-card" onSubmit={e=>submitPublicForm(e,'contact_messages',v=>({full_name:String(v.get('name')),email:String(v.get('email')),subject:String(v.get('subject')||''),message:String(v.get('message'))}))}>
-              <p className="card-tag">CONTACT SAFA</p><h3>Send us a message</h3>
-              <label>Your name<input name="name" required/></label><label>Email<input name="email" type="email" required/></label><label>Subject<input name="subject"/></label><label>Message<textarea name="message" rows={4} required/></label>
-              <button className="button button-primary" disabled={formBusy}>Send message →</button>
-            </form>
-          </div>
-        </section>
         <section data-section="partnerships" className={activeSection==='partnerships'?'contact-band active-section':'contact-band'} id="contact"><div><p className="eyebrow">LET'S BUILD WHAT'S NEXT</p><h2>Your future has<br /><em>a place here.</em></h2></div><a className="button button-light" href="mailto:myafamyworld@gmail.com">Contact SAFA <span>↗</span></a></section>
       </main>
       <footer className="footer"><a className="brand footer-brand" href="#home"><span className="brand-mark">SAFA</span><span className="brand-copy"><strong>SOUTH AFRICAN</strong><small>FUTURE ASSURANCE</small></span></a><p>We don't predict the future. We create the future.</p><div className="footer-bottom"><span>© {new Date().getFullYear()} South African Future Assurance</span><span>MY SAFA MY WORLD</span><button onClick={()=>setView('dashboard')}>Staff access</button><a href="#home">Back to top ↑</a></div></footer>
