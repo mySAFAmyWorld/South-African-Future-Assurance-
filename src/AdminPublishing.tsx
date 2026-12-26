@@ -51,7 +51,7 @@ export default function AdminPublishing({ publicSlug }: { publicSlug?: string | 
 
   async function refresh(){
     if(!supabase)return;
-    const [p,ed,a]=await Promise.all([
+    const [p,ed,a,d]=await Promise.all([
       supabase.from('safa_content_posts').select('*').order('created_at',{ascending:false}).limit(100),
       supabase.from('publications').select('*').order('created_at',{ascending:false}).limit(100),
       supabase.from('safa_advertisements').select('*').order('created_at',{ascending:false}).limit(100),
@@ -258,4 +258,26 @@ export function PublicSectionFeed({sectionKey}:{sectionKey:string}) {
   },[sectionKey]);
   if(!items.length)return null;
   return <div className="safa-public-section-feed"><p className="eyebrow blue">LATEST SAFA UPDATES</p><div className="safa-public-post-grid">{items.map(post=><article key={post.id}><h3>{post.title}</h3><p>{post.body}</p>{post.image_urls?.map((url,i)=><img key={i} src={url} alt={post.title+' photo '+(i+1)}/>)}</article>)}</div></div>;
+}
+
+
+export function PublicDirectors({ preview = false }: { preview?: boolean }) {
+  const [items,setItems]=useState<Director[]>([]);
+  useEffect(()=>{
+    let active=true;
+    if(!supabase)return;
+    supabase.from('safa_directors').select('id,full_name,position,biography,photo_url,whatsapp_link,display_order,is_published,created_at').eq('is_published',true).order('display_order',{ascending:true})
+      .then(({data})=>{if(active)setItems((data||[]) as Director[]);});
+    return ()=>{active=false;};
+  },[]);
+  if(!items.length)return null;
+  const shown=preview?items.slice(0,3):items;
+  return <section className={preview?'directors-preview':'directors-directory'} id={preview?'home-directors':'know-your-directors'}>
+    <div className="section-kicker">SAFA LEADERSHIP <span>{preview?'01':'02'}</span></div>
+    <div className="directors-heading"><div><h2>{preview?'Meet our directors':'Know Your Directors'}</h2><p>Meet the people serving and guiding African Future Assurance.</p></div>{preview&&<a className="under-link" href="?section=directors">Know your directors →</a>}</div>
+    <div className="directors-grid">{shown.map(person=><article className="director-card" key={person.id}>
+      {person.photo_url?<img src={person.photo_url} alt={person.full_name}/>:<div className="director-placeholder">{person.full_name.split(/\s+/).map(x=>x[0]).slice(0,2).join('').toUpperCase()}</div>}
+      <div className="director-card-copy"><p className="eyebrow blue">{person.position}</p><h3>{person.full_name}</h3><p>{person.biography}</p>{person.whatsapp_link&&<a className="director-whatsapp" href={person.whatsapp_link} target="_blank" rel="noopener noreferrer">WhatsApp me ↗</a>}</div>
+    </article>)}</div>
+  </section>;
 }
