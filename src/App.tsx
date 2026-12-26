@@ -530,6 +530,11 @@ function App() {
                 <button className="button button-primary">Save opportunity →</button>
               </form>
             </section>}
+            <section className="admin-list">
+              <div className="admin-list-head"><div><p className="eyebrow blue">DEVELOPMENT LEAGUE</p><h2>Pending team applications</h2></div><span>{clubApplications.length} pending</span></div>
+              {clubApplications.length===0?<p className="empty-state">No pending team applications.</p>:clubApplications.map(app=><article className="message-row" key={app.id}><div><strong>{app.club_name}</strong><span>{app.section} · {(app.divisions||[]).join(', ')} · {app.contact_email}</span><p>Payment reference: <strong>{app.payment_reference}</strong> · Payment: {app.payment_status||'pending'}</p><p>{app.contact_person} · {app.contact_phone}</p><button className="button button-primary" onClick={()=>issueTeamLogin(app.id)}>Approve & generate team login</button></div></article>)}
+              {teamCredentials.map(item=><article className="application-card" key={item.id}><h3>Team login created: {item.team_name}</h3><p>Email: <strong>{item.email}</strong></p><p>Temporary password: <strong>{item.temporary_password}</strong></p><button className="button button-primary" type="button" onClick={()=>navigator.clipboard?.writeText('Email: '+item.email+'; Temporary password: '+item.temporary_password)}>Copy credentials</button><p className="small-note">Share this temporary password privately and ask the team to change it after signing in.</p></article>)}
+            </section>
             <section className="admin-list"><div className="admin-list-head"><div><p className="eyebrow blue">INBOX</p><h2>Recent contact enquiries</h2></div><span>{recentMessages.length} shown</span></div>
               {recentMessages.length===0 ? <p className="empty-state">No contact enquiries have been received yet.</p> : recentMessages.map(item=><article className="message-row" key={item.id}><div><strong>{item.full_name}</strong><span>{item.email} · {item.subject || 'General enquiry'}</span><p>{item.message}</p></div><time>{new Date(item.created_at).toLocaleDateString()}</time></article>)}
             </section>
