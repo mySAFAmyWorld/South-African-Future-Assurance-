@@ -63,7 +63,7 @@ function App() {
   const [leagueClub, setLeagueClub] = useState<any|null>(null);
   const [teamPlayers, setTeamPlayers] = useState<any[]>([]);
   const [teamCoaches, setTeamCoaches] = useState<any[]>([]);
-  const [view, setView] = useState<'home' | 'auth' | 'dashboard' | 'club'>('home');
+  const [view, setView] = useState<'home' | 'auth' | 'dashboard' | 'club'>(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'dashboard' ? 'dashboard' : 'home');
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'reset' | 'newPassword'>('login');
   const [user, setUser] = useState<User | null>(null);
   const [staffRole, setStaffRole] = useState<string | null>(null);
@@ -630,7 +630,7 @@ function App() {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (signInError) throw signInError;
         setNotice('You are signed in.');
-        setView('home');
+        setView(new URLSearchParams(window.location.search).get('view') === 'dashboard' ? 'dashboard' : 'home');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
